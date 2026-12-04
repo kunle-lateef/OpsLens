@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { readBlobText } from '@/lib/storage';
 import { parseCsvText, CsvParseError } from '@/lib/data-import/csv';
 import { suggestMapping } from '@/lib/data-import/suggest-mapping';
+import { profileColumns } from '@/lib/data-import/column-profile';
 import {
   collectLookupKeys,
   planNormalization,
@@ -90,6 +91,9 @@ async function validateAndSuggestMappings(
   // confirms these before import; AI-suggested (here, rule-suggested)
   // mappings never silently overwrite a user-confirmed one — see
   // architecture.md's Data Flow section.
+  // Sample values and empty counts per column, for the Map columns step's
+  // examples and quality preview — see lib/data-import/column-profile.ts.
+  const profiles = profileColumns(parsed.headers, parsed.rows);
   await db.$transaction(
     parsed.headers.map((header) => {
       const suggestion = suggestMapping(header);
@@ -101,6 +105,8 @@ async function validateAndSuggestMappings(
           targetField: suggestion?.field ?? null,
           confidence: suggestion?.confidence ?? null,
           confirmedByUser: false,
+          sampleValues: profiles[header].sampleValues,
+          emptyCount: profiles[header].emptyCount,
         },
       });
     }),

@@ -18,11 +18,29 @@ async function sha256(file: File): Promise<string> {
 // Loading States: each stage is communicated honestly, never faked.
 type Stage = 'idle' | 'uploading' | 'starting' | 'error';
 
-export function UploadCsvForm() {
+/**
+ * Picks a CSV, uploads it and opens its import. 'primary' is the page's
+ * main "Upload a file" button; 'link' is the quiet per-row "Upload new".
+ */
+export function UploadCsvForm({
+  label = 'Upload a file',
+  variant = 'primary',
+}: {
+  label?: string;
+  variant?: 'primary' | 'link';
+}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>('idle');
   const [error, setError] = useState<string | null>(null);
+
+  const busy = stage === 'uploading' || stage === 'starting';
+  const buttonText =
+    stage === 'uploading'
+      ? 'Uploading…'
+      : stage === 'starting'
+        ? 'Starting import…'
+        : label;
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -61,7 +79,13 @@ export function UploadCsvForm() {
   }
 
   return (
-    <div className="flex flex-col gap-(--space-2)">
+    <div
+      className={
+        variant === 'link'
+          ? 'flex flex-col items-end gap-(--space-1)'
+          : 'flex flex-col gap-(--space-2)'
+      }
+    >
       <input
         ref={inputRef}
         type="file"
@@ -71,14 +95,20 @@ export function UploadCsvForm() {
         aria-hidden="true"
         tabIndex={-1}
       />
-      <Button
-        onClick={() => inputRef.current?.click()}
-        disabled={stage === 'uploading' || stage === 'starting'}
-      >
-        {stage === 'uploading' && 'Uploading...'}
-        {stage === 'starting' && 'Starting import...'}
-        {(stage === 'idle' || stage === 'error') && 'Upload CSV'}
-      </Button>
+      {variant === 'link' ? (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={busy}
+          className="rounded-(--radius-sm) whitespace-nowrap text-(--color-brand-accent) [font:var(--font-label-md)] hover:underline focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none disabled:opacity-50"
+        >
+          {buttonText}
+        </button>
+      ) : (
+        <Button onClick={() => inputRef.current?.click()} disabled={busy}>
+          {buttonText}
+        </Button>
+      )}
       {error && (
         <p
           role="alert"
