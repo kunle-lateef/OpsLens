@@ -283,6 +283,8 @@ model DataMapping {
   confidence      Float?
   confirmedByUser Boolean  @default(false) // AI-suggested mappings must never silently overwrite
   // a user-confirmed mapping — see architecture.md's Data Flow
+  sampleValues    Json? // up to 3 distinct non-empty values from the file, for the Map columns step
+  emptyCount      Int? // rows where this column is empty — feeds the quality preview
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

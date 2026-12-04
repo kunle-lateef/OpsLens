@@ -320,6 +320,27 @@ Figma `71:3123`. A rail of weekly reports (newest first, marked "Latest"; a side
 
 Figma `95:393`. Foundation only (one lever). **"Estimate · not a forecast" → Observed (last 30 days) → Assumption (the one thing you change, with the slider) → Estimated outcome table (several cuts, the chosen one highlighted and added if it isn't a fixed row) → Not included.** A side column lists the levers (only "Delayed deliveries" works; the rest say "Not modelled yet") and how the estimate is worked out, in words that must match `lib/health-score.ts`. Every number is the versioned health formula rerun on the changed input — label it with the formula version and "no AI model involved". With no deliveries in the window, show an `EmptyState` and mark the lever "Needs deliveries".
 
+## Data Sources Layout
+
+Figma `71:526`. **"Your data" + one summary line → Needs attention (gaps, then types with no file yet) → Up to date → Not from files yet → the completeness definition → Recent uploads.** One row per kind of record (Orders, Deliveries, Invoices, Complaints, Customers, Suppliers, Inventory, Payments) — not per file and not per upload schedule, because none exists. Each row shows the gap as a sentence ("612 deliveries have no delivered date") or the latest file and time in the organization's time zone, then completeness and row count, then one action: **Fix N rows** (secondary, to the gap page), or **Upload first file / Upload new** (link, Analyst and up only).
+
+**Completeness** (developer-approved): for each type, the share of rows added in the last 30 days that have each key field filled, counting only rows the field applies to; the type shows its weakest field, floored and never shown as 100% while a gap remains. Below 90% puts it in Needs attention. Key fields live in `lib/data-sources.ts`'s `DATA_TYPES` — change them there and here together:
+
+| Type | Key fields |
+|---|---|
+| Orders | order date, expected delivery date, order total |
+| Deliveries | dispatched date; delivered date (status "delivered" only) |
+| Invoices | due date; paid date (status "paid" only) |
+| Complaints | category |
+| Customers | email |
+| Suppliers | none |
+| Inventory | reorder level (all current stock, no window) |
+| Payments | paid date |
+
+**Fix a gap** (`/data/gaps/[type]/[field]`): the gap sentence as the h1, "That's X of Y … (Z%)", the 5 newest affected rows with empty cells marked, then **Download these rows** (organization-scoped CSV, formula-neutralised by `csvCell`) and **Leave them out** (explanatory — it's already what happens; nothing to click). No corrected re-upload is offered, and the page says why: a re-import adds deliveries, invoices and complaints again rather than updating them.
+
+**Map columns** (`/data/[importId]`): steps **Upload → Map columns → Import**. Columns are grouped **Check these suggestions** (partial name matches — each must be confirmed or changed before Import is enabled) → **Matched by name** (collapsed) → **Not imported**. Every column shows up to 3 example values and its empty-row count. The preview states rows, columns imported and "% of their cells filled" (filled ÷ all cells in the mapped columns), then one line per mapped column with empties. Two columns sent to the same field block the import.
+
 ## Iconography
 
 Hugeicons (stroke rounded), the one icon set used end-to-end, imported only through `components/ui/icons.tsx` — the Figma icon sheet is the mapping source for which glyph stands for what. Feature code imports the named export from `icons.tsx` (`AlertTriangle`, `FileText`, …), never from `@hugeicons/*` directly. Icons always carry an accessible label via `aria-label` or adjacent visible text; never rely on an icon alone to convey severity or status.

@@ -64,6 +64,7 @@ Field types below are illustrative, not binding to a specific Postgres type — 
 | id, dataImportId | |
 | sourceField, targetEntity, targetField | |
 | confidence, confirmedByUser | AI-suggested mappings must never silently overwrite a user-confirmed mapping — the same "nothing is silently rewritten" principle `architecture.md`'s Data Flow section applies to `Insight`/`Issue`/`Recommendation`, extended to this earlier trust boundary |
+| sampleValues (Json?), emptyCount (Int?) | Written during validation by `lib/data-import/column-profile.ts`: up to 3 distinct non-empty values (clipped to 40 characters) and the number of empty rows for this column. Shown on the Map columns step and used for its quality preview. Null on mappings created before migration `20261204163930_add_data_mapping_samples` — the UI must treat null as "unknown", never as zero |
 | createdAt / updatedAt | |
 
 ### Customer

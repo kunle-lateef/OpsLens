@@ -43,6 +43,12 @@ import Database01Icon from '@hugeicons/core-free-icons/Database01Icon';
 import MoreHorizontalIcon from '@hugeicons/core-free-icons/MoreHorizontalIcon';
 import AlertDiamondIcon from '@hugeicons/core-free-icons/AlertDiamondIcon';
 import ArrowLeft01Icon from '@hugeicons/core-free-icons/ArrowLeft01Icon';
+import DeliveryTruck01Icon from '@hugeicons/core-free-icons/DeliveryTruck01Icon';
+import PackageOpenIcon from '@hugeicons/core-free-icons/PackageOpenIcon';
+import PackageIcon from '@hugeicons/core-free-icons/PackageIcon';
+import Money03Icon from '@hugeicons/core-free-icons/Money03Icon';
+import UserGroupIcon from '@hugeicons/core-free-icons/UserGroupIcon';
+import Download01Icon from '@hugeicons/core-free-icons/Download01Icon';
 
 // The project's one icon set — Hugeicons' free "Stroke Rounded" collection,
 // replacing Lucide app-wide (see design-system.md's "do not mix icon
@@ -114,3 +120,9 @@ export const Database01 = createIcon(Database01Icon); // database-01
 export const MoreHorizontal = createIcon(MoreHorizontalIcon); // more-horizontal
 export const AlertDiamond = createIcon(AlertDiamondIcon); // alert-diamond
 export const ArrowLeft = createIcon(ArrowLeft01Icon); // arrow-left-01 (chevron)
+export const Truck = createIcon(DeliveryTruck01Icon); // delivery-truck-01 (Data: deliveries)
+export const PackageOpen = createIcon(PackageOpenIcon); // package-open (Data: orders)
+export const Package = createIcon(PackageIcon); // package (Data: inventory)
+export const Money = createIcon(Money03Icon); // money-03 (Data: invoices, payments)
+export const Users = createIcon(UserGroupIcon); // user-group (Data: customers)
+export const Download = createIcon(Download01Icon); // download-01
