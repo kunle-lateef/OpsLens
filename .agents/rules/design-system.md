@@ -228,27 +228,69 @@ Primitives live in `components/ui/`. Compose them, do not replicate them.
 
 Filled primary uses `--color-brand-solid` with `--color-brand-solid-hover`/`--color-brand-solid-pressed` for interaction states — never `--color-brand-accent` as a filled background (see Color System, above, for why).
 
+Variants: `primary` (default, the one main action in a view), `secondary` (bordered, on `--color-surface-elevated` — quieter actions such as Reports' "Write this week's report" beside the list), `ghost` (no fill until hover — top-bar icons, inline controls). Sizes `sm`/`md`/`lg`. A link that should look like a button uses `buttonVariants(...)` on the `<Link>` itself, never a `<button>` wrapped in an `<a>`.
+
 **One gradient token exists: `--gradient-cta`.** Approved for exactly one use — the closing call-to-action section's background on the marketing page — not a general-purpose gradient utility. Built entirely from `--color-brand-accent`/`--color-brand-solid`/`--color-brand-solid-pressed` (already-defined tokens, no new hue), generated in `tokens/build-tokens.js`'s `SEMANTIC_GRADIENTS` the same way the typography scale is hand-specified there, since gradients have no category anywhere in the Figma export. Do not reach for this on a card, a status indicator, or a second CTA without confirming with the developer first — its whole justification was "the single highest-intent action per view," and using it more than that quietly turns a deliberate accent into wallpaper.
 
 ### SeverityBadge
 
 The only component that should ever render a severity or notification-tier indicator. Takes either an `IssueSeverity` or a `NotificationSeverity` value and looks up the correct token from the Color semantics table above — never a raw color. Always rendered with an accompanying icon, never color alone. A shared visual pattern (filled badge, icon, text) across two genuinely different enums — see `code-style.md`; the badge reflects whichever vocabulary applies to the object it's labeling and never merges them into an invented superset.
 
+Variants — pick by how dense the surrounding list is, never to soften a severity:
+
+- `filled` (default): the pill, black text on the severity fill. Use where severity has to stand out on its own, away from a list.
+- `inline`: icon in the severity colour beside the word in secondary caption text. For ranked lists and headers that already carry a strong title (Morning Brief, Issues preview, Issue Detail) where a column of filled pills would outshout the titles.
+- `icon`: the icon alone, with the word as its accessible name and hover title. For list rows where a severity column would crowd the title (Issues list, Timeline event rows). Each severity has its own icon shape, so this is still not colour alone.
+
 ### ConfidenceTag
 
 Renders a `ConfidenceLevel` using the Confidence token pairs above. Distinct visual treatment from `SeverityBadge` — an outlined tag with no icon, not a filled badge — so the two never visually compete when they appear on the same card (an Issue can be Critical severity and Low confidence at once; the two indicators must read as answering different questions).
+
+Variants:
+
+- `tag` (default): the outlined, Confidence-coloured tag described above. Use inside a `Card` or other elevated surface.
+- `text`: plain caption text in `--color-text-tertiary`, with no colour and no `role="status"`, for a confidence that sits at the end of a line on the page background (Reports' "Worth watching" and estimate rows). `InsufficientEvidence` reads "Not enough evidence yet". Use this rather than the tag off a Card — see the contrast note under Accessibility.
+
+On Reports the confidence shown is always the cited Issue's recorded confidence, never a value the report's AI output supplied.
 
 ### EvidencePanel
 
 Expandable, always adjacent to the AI conclusion (Insight, root-cause explanation, or Recommendation) it supports. Never optional or hidden behind a secondary click when the conclusion itself is visible — see `.agents/skills/component-builder/SKILL.md`'s Trust-Model-Aware Components section.
 
+Variants:
+
+- `panel` (default): the collapsible panel, open by default. The toggle manages density; it never hides that evidence exists.
+- `rows`: always-visible label/value rows with no toggle, directly under the recommendation they support (Morning Brief recommendation, Issues preview).
+- `table`: Issue Detail's full evidence table (Figma `293:404`) — signal, value, what it's compared with, and the change. On phones each row folds the comparison and change into a line under the signal.
+
 ### CausalChain
 
 Root-cause visualization using directional connectors and hedged language ("likely," "contributing factor," "correlated") rather than asserting causation. Each node links back to the `Evidence` it's derived from.
 
+Variants: `chain` (default) — boxes joined by arrows down to the outcome; `list` — Issue Detail's bordered "Points to it" list (Figma `295:395`), used where the outcome is already the page's headline so it isn't repeated as a final node.
+
 ### StatusStepper
 
 Reflects an `Issue`'s lifecycle (`Detected → Reviewed → Acknowledged → InProgress → Resolved/Dismissed`) using the `IssueStatus` token mapping above.
+
+Without `steps` it renders the compact inline list. With `steps` it renders Issue Detail's detailed stepper (Figma `291:397`): a dot and line per step, with who moved it and when. Dismissed stays a separate terminal branch, never a step on the line.
+
+### RecommendationCard
+
+The only component that renders a `Recommendation` and its Accept / Modify / Reject / Dismiss decision. A recommendation never applies itself, and a recorded decision is immutable (enforced server-side, not just hidden here — `AGENTS.md` Non-Negotiable #3).
+
+Variants: `card` (default) — inside a `Card`; `plain` — no card, a labelled "Suggested next step" block for the Issues preview pane (Figma `213:433`), with Dismiss set apart from the other decisions; `decision` — Issue Detail's Decision section (Figma `297:392`): a pending recommendation is the bordered "not decided" block, and a decided one shrinks to a one-line record using `decidedNote` ("Accepted by Ada · today, 11:40").
+
+### Shared list controls
+
+- **`FilterChip`** (`components/ui/FilterChip.tsx`) — a rounded filter link with an optional mono count. The choice lives in the URL and the active chip carries `aria-current`. Used for Issues quick filters and Timeline departments.
+- **`LinkMenu`** (`components/ui/LinkMenu.tsx`) — a bordered "Sort Priority ⌄" style button opening a list of links, for choices that live in the URL (sort, period). Every option's `href` is built on the server so the page's other choices are kept.
+- **`EmptyState`** (`components/ui/EmptyState.tsx`) — icon, title, one line of context and an optional action. Use it instead of a bare paragraph in a Card whenever a view has nothing to show; say what's missing and how to get it ("Import deliveries to try it"), never just "No data".
+- **`RankedIssues`** (`components/overview/RankedIssues.tsx`) — the numbered list of open issues by priority. Optional `title`, `allHref`, `allLabel` and `emptyText` let other pages reuse it (each Department view passes "Open issues" and a filtered `/issues` link); the defaults are the Morning Brief's wording. Shows the rank, never the raw priority score.
+
+### Slider
+
+The only slider is the Simulator's cut control: a native `<input type="range">` with the `.range-slider` class in `app/globals.css` (track `--spacing-1-5`, thumb `--spacing-6`), its filled portion drawn inline from `--color-brand-solid` because the fill position is dynamic. Keep it native so arrow keys and screen readers work, give it an `aria-valuetext` in words ("Cut delays by 25%"), and say the step size next to it.
 
 ### HealthPanel
 
@@ -270,9 +312,17 @@ This is the most important page in the product — the moment a user's trust in 
 
 The signature daily screen (Figma `66:415`). Structure: **written lead (top-ranked issue's title as the h1, three counted figures, the issue's AI summary with its confidence) → single top AI recommendation with its evidence rows → ranked open issues → Operational Health Score in the margin** (below the issues on narrow screens). Every figure is counted from the organization's own rows; the only AI-written text is an already-validated Issue title, Insight summary and Recommendation. At most one primary recommendation is shown by default; everything else is reachable, not displayed by default. Charts support the explanation but never dominate the initial view — decisions come before charts.
 
+## Reports Layout
+
+Figma `71:3123`. A rail of weekly reports (newest first, marked "Latest"; a sideways-scrolling row on narrow screens) beside one report as a memo: **date line → headline → summary → "Drafted by OpsLens from your imports" → What went wrong / Worth watching ("Not yet confirmed") / What went well → Estimates for next week ("Drafted by OpsLens · not certain") → numbered Recommendations → "Decisions are made on the issue."** Every line that cites an issue links to it; recommendations show the issue's status and link to decide there rather than offering decision buttons in the report. The AI may cite only issues it was given — any other reference rejects the report (`lib/reports.ts`'s `resolveMemoRefs`). Reports written in the earlier five-list format still open in a simpler layout with no issue links.
+
+## Simulator Layout
+
+Figma `95:393`. Foundation only (one lever). **"Estimate · not a forecast" → Observed (last 30 days) → Assumption (the one thing you change, with the slider) → Estimated outcome table (several cuts, the chosen one highlighted and added if it isn't a fixed row) → Not included.** A side column lists the levers (only "Delayed deliveries" works; the rest say "Not modelled yet") and how the estimate is worked out, in words that must match `lib/health-score.ts`. Every number is the versioned health formula rerun on the changed input — label it with the formula version and "no AI model involved". With no deliveries in the window, show an `EmptyState` and mark the lever "Needs deliveries".
+
 ## Iconography
 
-Proposed default: Lucide, a single consistent stroke-style icon set used end-to-end — confirm with the developer if a different library is already chosen. Whichever set is used, icons always carry an accessible label via `aria-label` or adjacent visible text; never rely on an icon alone to convey severity or status.
+Hugeicons (stroke rounded), the one icon set used end-to-end, imported only through `components/ui/icons.tsx` — the Figma icon sheet is the mapping source for which glyph stands for what. Feature code imports the named export from `icons.tsx` (`AlertTriangle`, `FileText`, …), never from `@hugeicons/*` directly. Icons always carry an accessible label via `aria-label` or adjacent visible text; never rely on an icon alone to convey severity or status.
 
 ## Motion
 
@@ -286,7 +336,7 @@ Every case, functional or decorative, must respect `prefers-reduced-motion`.
 
 Every interactive element is reachable by keyboard, with a visible focus state using `--color-focus-ring`. Form inputs have associated labels; error messages are linked via `aria-describedby`. Images have `alt` text.
 
-**Color contrast** — the Status tokens (`--color-critical`/`--color-high`/`--color-medium`/`--color-success`/`--color-neutral`) were originally calibrated for use as accent color against a surface, not as a badge fill with white text: white-on-fill measured as low as 1.76:1 in dark mode (Medium). `components/ui/SeverityBadge.tsx` was switched to black-on-fill, which fixed every severity except Critical. Critical's fill value was changed during the Phase 7 accessibility pass (`#D64545` → `#E2726B` in dark mode, `#D54141` → `#B23B33` in light mode) specifically to clear AA with black fill text (~5.9:1 in both modes) while staying recognizably "critical red" — a lighter, more muted red than before. `ConfidenceTag`'s text-on-surface pattern is otherwise clean (4.55–5.61) except `Insufficient evidence` in light mode against `--color-surface-base` specifically (4.32, still passes against `--color-surface-elevated` at 4.59) — every current call site renders it inside a `Card` (elevated surface), so this hasn't been hit in practice, but avoid placing it directly against the light-mode page background.
+**Color contrast** — the Status tokens (`--color-critical`/`--color-high`/`--color-medium`/`--color-success`/`--color-neutral`) were originally calibrated for use as accent color against a surface, not as a badge fill with white text: white-on-fill measured as low as 1.76:1 in dark mode (Medium). `components/ui/SeverityBadge.tsx` was switched to black-on-fill, which fixed every severity except Critical. Critical's fill value was changed during the Phase 7 accessibility pass (`#D64545` → `#E2726B` in dark mode, `#D54141` → `#B23B33` in light mode) specifically to clear AA with black fill text (~5.9:1 in both modes) while staying recognizably "critical red" — a lighter, more muted red than before. `ConfidenceTag`'s text-on-surface pattern is otherwise clean (4.55–5.61) except `Insufficient evidence` in light mode against `--color-surface-base` specifically (4.32, still passes against `--color-surface-elevated` at 4.59) — every current call site of the default `tag` variant renders it inside a `Card` (elevated surface), so this hasn't been hit in practice. Where a confidence has to sit directly on the page background, use `ConfidenceTag`'s `text` variant (tertiary caption text) instead of the tag.
 
 ## Logo & Brand Assets
 
