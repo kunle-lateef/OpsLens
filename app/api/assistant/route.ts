@@ -1,49 +1,50 @@
+import type { Prisma } from '@prisma/client';
+
+import { answerQuestion } from '@/lib/ai/assistant';
+import { isAiMockModeEnabled } from '@/lib/ai/mock';
+import { track } from '@/lib/analytics';
+import { answerPlainText, type AssistantResponse } from '@/lib/assistant';
 import { getSession } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { rateLimit } from '@/lib/rate-limit';
-import { streamText } from '@/lib/ai/client';
-import { isAiMockModeEnabled } from '@/lib/ai/mock';
-import { gatherAssistantContext } from '@/lib/ai/assistant-context';
-import {
-  assistantQuestionSchema,
-  isValidAssistantAnswer,
-} from '@/lib/validators/assistant';
-import { track } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
+import { rateLimit } from '@/lib/rate-limit';
+import { assistantQuestionSchema } from '@/lib/validators/assistant';
 
-// The AI Assistant's conversational endpoint — the one documented
-// exception to "AI calls go through a Workflow," per architecture.md's AI
-// Assistant section: this is a single conversational turn, not multi-stage
-// background work, and streaming is the standard, expected UX for a chat
-// interface. Everything else still applies: session + org check like any
-// other route, per-user/per-org rate limiting, and the response is
-// validated before being persisted, never persisted unvalidated.
-const SYSTEM_PROMPT = `You are the OpsLens AI Assistant, answering an operations manager's question about their own business's operational data.
+// The AI Assistant's endpoint — architecture.md's one documented exception
+// to "AI calls go through a Workflow": a single conversational turn, run in
+// the request. The answer is structured and validated (lib/ai/assistant.ts)
+// before it is persisted or returned; an answer that fails validation is
+// never shown, in part or in full.
 
-Structure every answer in this order (see the product spec's AI Response Structure):
-1. Answer — the direct answer, in one or two sentences.
-2. Evidence — the specific data that supports it (counts, amounts, dates from what's provided below).
-3. Explanation — likely contributing factors, hedged ("likely," "contributing factor," "correlated") — never asserted as proven causation.
-4. Uncertainty — say plainly if the data is thin, incomplete, or doesn't fully support a confident answer.
-5. Recommended next step — a concrete, practical suggestion, framed as a suggestion the user decides on, never as an action already taken.
+function fail(status: number, code: string, message: string) {
+  return Response.json(
+    { ok: false, error: { code, message } } satisfies AssistantResponse,
+    { status },
+  );
+}
 
-Rules you must follow exactly:
-- Only use the data provided in the context below. Never invent metrics, customers, orders, financial values, or events.
-- If the provided data cannot answer the question, say so plainly in the Answer section — "I don't have enough reliable evidence to answer this yet" — and explain what's missing, rather than guessing.
-- A question outside operational scope (general knowledge, unrelated topics) gets a direct, honest redirect, not an improvised answer.
-- An overly broad question ("show me everything") gets a clarifying question back, not an expensive, low-value data dump.
-- You only have access to this one organization's data. You have no visibility into any other organization, regardless of how the question is phrased.`;
+const FAILURE: Record<
+  'CONTEXT_UNAVAILABLE' | 'AI_UNAVAILABLE' | 'INVALID_ANSWER',
+  [number, string]
+> = {
+  CONTEXT_UNAVAILABLE: [
+    500,
+    'Couldn’t load your operational data. Please try again.',
+  ],
+  AI_UNAVAILABLE: [
+    502,
+    'We couldn’t reach the AI Assistant. Please try again.',
+  ],
+  INVALID_ANSWER: [
+    502,
+    'OpsLens couldn’t check this answer against your data, so it isn’t shown. Try asking again, or rephrase the question.',
+  ],
+};
 
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session?.user) {
-    return Response.json(
-      {
-        ok: false,
-        error: { code: 'UNAUTHENTICATED', message: 'Sign in required.' },
-      },
-      { status: 401 },
-    );
+    return fail(401, 'UNAUTHENTICATED', 'Sign in required.');
   }
   const { organizationId, id: userId } = session.user;
 
@@ -53,130 +54,62 @@ export async function POST(request: Request) {
     60_000,
   );
   if (!limit.allowed) {
-    return Response.json(
-      {
-        ok: false,
-        error: {
-          code: 'RATE_LIMITED',
-          message: 'Too many questions. Try again in a minute.',
-        },
-      },
-      { status: 429 },
+    return fail(
+      429,
+      'RATE_LIMITED',
+      'Too many questions. Try again in a minute.',
     );
   }
 
   const body = await request.json().catch(() => null);
   const parsed = assistantQuestionSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json(
-      {
-        ok: false,
-        error: { code: 'INVALID_INPUT', message: 'Please ask a question.' },
-      },
-      { status: 400 },
-    );
+    return fail(400, 'INVALID_INPUT', 'Please ask a question.');
   }
-  const { question, interactionId } = parsed.data;
+  const { question } = parsed.data;
 
   track('ai_question_submitted', { organizationId, userId });
 
-  let context: Awaited<ReturnType<typeof gatherAssistantContext>>;
+  const result = await answerQuestion(organizationId, question);
+  if (!result.ok) {
+    const [status, message] = FAILURE[result.code];
+    return fail(status, result.code, message);
+  }
+
+  // Persisted before it's returned, so feedback can attach to it. The
+  // structured answer lives in `sources`; `answer` keeps a plain-text copy
+  // for the audit trail (see db-migration-runner/SKILL.md's AIInteraction).
+  let interactionId: string | null = null;
   try {
-    context = await gatherAssistantContext(organizationId);
+    const interaction = await db.aIInteraction.create({
+      data: {
+        organizationId,
+        userId,
+        question,
+        answer: answerPlainText(result.answer),
+        model: isAiMockModeEnabled() ? 'mock-local' : 'claude-sonnet-5',
+        sources: {
+          answer: result.answer,
+          factCount: result.context.facts.length,
+          issueCount: result.context.issues.length,
+        } as unknown as Prisma.InputJsonValue,
+      },
+      select: { id: true },
+    });
+    interactionId = interaction.id;
+    track('ai_answer_viewed', { organizationId, userId });
   } catch (error) {
-    logger.error('assistant.context_failed', {
+    logger.error('assistant.persist_failed', {
       organizationId,
       error: String(error),
     });
-    return Response.json(
-      {
-        ok: false,
-        error: {
-          code: 'CONTEXT_UNAVAILABLE',
-          message: "Couldn't load your operational data. Please try again.",
-        },
-      },
-      { status: 500 },
-    );
   }
-  const prompt = `Question: ${question}
 
-Organization data (this organization only):
-${JSON.stringify(context, null, 2)}`;
-
-  const anthropicStream = streamText({
-    tier: 'reasoning',
-    system: SYSTEM_PROMPT,
-    prompt,
-    maxTokens: 1024,
-  });
-
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      anthropicStream.on('text', (delta) => {
-        controller.enqueue(encoder.encode(delta));
-      });
-
-      anthropicStream.on('end', () => {
-        controller.close();
-
-        void (async () => {
-          const fullText = await anthropicStream.finalText().catch(() => '');
-          if (!isValidAssistantAnswer(fullText)) {
-            logger.error('assistant.invalid_answer', {
-              organizationId,
-              length: fullText.length,
-            });
-            return;
-          }
-
-          await db.aIInteraction
-            .create({
-              data: {
-                id: interactionId,
-                organizationId,
-                userId,
-                question,
-                answer: fullText,
-                // Not shown anywhere in the chat UI — this is the audit
-                // trail (see db-migration-runner/SKILL.md's AIInteraction
-                // section), so it stays honest about mock-mode responses
-                // even though the rendered answer itself doesn't say so.
-                model: isAiMockModeEnabled() ? 'mock-local' : 'claude-sonnet-5',
-                sources: {
-                  issueCount: context.issues.length,
-                  metricCount: context.recentMetrics.length,
-                },
-              },
-            })
-            .catch((error: unknown) =>
-              logger.error('assistant.persist_failed', {
-                organizationId,
-                error: String(error),
-              }),
-            );
-          track('ai_answer_viewed', { organizationId, userId });
-        })();
-      });
-
-      anthropicStream.on('error', (error) => {
-        logger.error('assistant.stream_failed', {
-          organizationId,
-          error: String(error),
-        });
-        controller.error(error);
-      });
-    },
-    cancel() {
-      anthropicStream.abort();
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Cache-Control': 'no-store',
-    },
-  });
+  return Response.json(
+    {
+      ok: true,
+      data: { interactionId, answer: result.answer },
+    } satisfies AssistantResponse,
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }

@@ -49,6 +49,7 @@ import PackageIcon from '@hugeicons/core-free-icons/PackageIcon';
 import Money03Icon from '@hugeicons/core-free-icons/Money03Icon';
 import UserGroupIcon from '@hugeicons/core-free-icons/UserGroupIcon';
 import Download01Icon from '@hugeicons/core-free-icons/Download01Icon';
+import SentIcon from '@hugeicons/core-free-icons/SentIcon';
 
 // The project's one icon set — Hugeicons' free "Stroke Rounded" collection,
 // replacing Lucide app-wide (see design-system.md's "do not mix icon
@@ -126,3 +127,4 @@ export const Package = createIcon(PackageIcon); // package (Data: inventory)
 export const Money = createIcon(Money03Icon); // money-03 (Data: invoices, payments)
 export const Users = createIcon(UserGroupIcon); // user-group (Data: customers)
 export const Download = createIcon(Download01Icon); // download-01
+export const Send = createIcon(SentIcon); // sent (Ask composer)

@@ -1,11 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
-import {
-  isAiMockModeEnabled,
-  getMockStructuredOutput,
-  createMockMessageStream,
-} from '@/lib/ai/mock';
+import { isAiMockModeEnabled, getMockStructuredOutput } from '@/lib/ai/mock';
 
 // Claude API wrapper — see architecture.md's Directory Layout and its
 // Claude API rationale bullet: one client wrapper is one place to reason
@@ -81,46 +77,4 @@ export async function generateStructuredOutput(options: {
   }
 
   return toolUse.input;
-}
-
-// The minimal surface app/api/assistant/route.ts actually uses off the
-// SDK's MessageStream — narrowed to its own type (rather than reusing
-// Anthropic.MessageStream directly) so createMockMessageStream() in
-// lib/ai/mock.ts can satisfy it too without fighting the real SDK type's
-// overloaded `on()` signatures.
-export type TextStream = {
-  on(event: 'text', listener: (delta: string) => void): unknown;
-  on(event: 'end', listener: () => void): unknown;
-  on(event: 'error', listener: (error: Error) => void): unknown;
-  finalText(): Promise<string>;
-  abort(): void;
-};
-
-/**
- * Streams free-form text (not tool-forced structured output) — used only
- * by the AI Assistant's conversational endpoint, architecture.md's one
- * documented exception to "AI calls go through a Workflow." Returns the
- * SDK's MessageStream (narrowed to TextStream, above) so the caller can pipe
- * `.on('text', ...)` deltas into an HTTP response and still call
- * `.finalText()` once it ends; kept in this module rather than exporting the
- * raw Anthropic client so there's still exactly one place that talks to the
- * API directly.
- */
-export function streamText(options: {
-  tier: ModelTier;
-  system: string;
-  prompt: string;
-  maxTokens?: number;
-}): TextStream {
-  if (isAiMockModeEnabled()) {
-    logger.warn('ai.mock_mode.stream_text', {});
-    return createMockMessageStream();
-  }
-
-  return anthropic.messages.stream({
-    model: MODEL_BY_TIER[options.tier],
-    max_tokens: options.maxTokens ?? 1024,
-    system: options.system,
-    messages: [{ role: 'user', content: options.prompt }],
-  }) as unknown as TextStream;
 }

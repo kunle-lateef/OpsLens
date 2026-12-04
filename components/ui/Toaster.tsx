@@ -8,7 +8,7 @@ import { Toaster as SonnerToaster } from 'sonner';
 // Sonner's default palette — same "re-skin, don't introduce a competing
 // scale" rule as every other component in this pass. First real use:
 // RecommendationCard's accept/modify/reject/dismiss actions and
-// AssistantChat's feedback buttons, both currently silent on success.
+// the Ask page's feedback buttons (which confirm inline instead).
 export function Toaster() {
   return (
     <SonnerToaster
