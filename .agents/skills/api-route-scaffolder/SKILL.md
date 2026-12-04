@@ -9,9 +9,9 @@ It gives you the route/action template, the envelope convention, and the specifi
 ## Deciding: Server Action or Route Handler?
 
 - Called by our own dashboard UI as a form submit or UI-triggered mutation (create an organization, confirm a data mapping, accept/reject/modify/dismiss a `Recommendation`, change an `Issue`'s status) → **server action** in `app/(dashboard)/.../actions.ts`.
-- Called without a request/response cycle able to hold — issuing a signed upload URL for a CSV, or the streamed AI Assistant reply → **route handler** in `app/api/.../route.ts`. In this app, that's essentially just `app/api/uploads/route.ts` and `app/api/assistant/route.ts` — both still require a valid session, so neither is a public, unauthenticated boundary the way a share-link or payment webhook would create.
+- Called without a request/response cycle able to hold — issuing a signed upload URL for a CSV, or the AI Assistant's answer → **route handler** in `app/api/.../route.ts`. In this app, that's essentially just `app/api/uploads/route.ts` and `app/api/assistant/route.ts` — both still require a valid session, so neither is a public, unauthenticated boundary the way a share-link or payment webhook would create.
 
-Server actions are the default for everything a logged-in user does. Both route handlers still require a valid session and organization-membership check — see `security.md`'s Multi-Tenant Isolation section; "route handler" in this app is a rendering/streaming distinction, not a public-vs-private one.
+Server actions are the default for everything a logged-in user does. Both route handlers still require a valid session and organization-membership check — see `security.md`'s Multi-Tenant Isolation section; "route handler" in this app is a request/response-shape distinction, not a public-vs-private one.
 
 ## The Envelope Convention
 

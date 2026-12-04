@@ -13,7 +13,7 @@ import { test, expect } from '@playwright/test';
 // (no real database or API key were available) — the flow was written by
 // reading the actual page/component source (see app/(dashboard)/data/
 // [importId]/page.tsx, app/(dashboard)/issues/[issueId]/page.tsx,
-// components/assistant/AssistantChat.tsx) rather than by observing a
+// components/assistant/AskView.tsx) rather than by observing a
 // running app, so treat a selector mismatch on first real run as expected,
 // not as a sign the underlying feature is broken.
 const hasDatabase =
@@ -47,7 +47,10 @@ test.describe('critical journey', () => {
     // 2. Upload a CSV
     await page.goto('/data');
     const fileInputPromise = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: /upload csv/i }).click();
+    await page
+      .getByRole('button', { name: /upload a file/i })
+      .first()
+      .click();
     const fileChooser = await fileInputPromise;
     await fileChooser.setFiles(path.join(__dirname, 'fixtures', 'orders.csv'));
 
@@ -58,11 +61,9 @@ test.describe('critical journey', () => {
     // 3. Data Mapping — StatusPoller (components/data/StatusPoller.tsx)
     // refreshes the page as the workflow advances; wait for MappingPending.
     await expect(
-      page.getByText('Waiting for you to confirm the column mapping'),
+      page.getByRole('heading', { name: 'Check where each column goes' }),
     ).toBeVisible({ timeout: 60_000 });
-    await page
-      .getByRole('button', { name: /confirm mapping and import/i })
-      .click();
+    await page.getByRole('button', { name: /^Import/ }).click();
 
     // 4. Normalization/import completes
     await expect(
@@ -102,16 +103,14 @@ test.describe('critical journey', () => {
     // 7. AI Assistant — ask a grounded question, then leave feedback.
     await page.goto('/assistant');
     await page
-      .getByRole('button', { name: /most important operational problems/i })
-      .click();
-    await expect(page.getByText(/answer/i).first()).toBeVisible({
-      timeout: 30_000,
-    });
-    const thumbsUp = page.getByRole('button', {
-      name: 'This answer was helpful',
-    });
-    await expect(thumbsUp).toBeVisible({ timeout: 5_000 });
-    await thumbsUp.click();
-    await expect(thumbsUp).toHaveAttribute('aria-pressed', 'true');
+      .getByLabel('Your question')
+      .fill('What are the most important operational problems right now?');
+    await page.getByRole('button', { name: 'Ask' }).click();
+    // Any answer kind is acceptable here; what matters is that a validated
+    // answer renders and can take feedback.
+    const helpful = page.getByRole('button', { name: 'Helpful', exact: true });
+    await expect(helpful).toBeVisible({ timeout: 60_000 });
+    await helpful.click();
+    await expect(helpful).toHaveAttribute('aria-pressed', 'true');
   });
 });

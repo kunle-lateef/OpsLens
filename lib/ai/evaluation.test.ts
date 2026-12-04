@@ -10,8 +10,9 @@
 // opting into that flag to make jsdom happy.
 import { describe, it, expect, afterAll } from 'vitest';
 import { db } from '@/lib/db';
-import { streamText } from '@/lib/ai/client';
+import { answerQuestion } from '@/lib/ai/assistant';
 import { gatherAssistantContext } from '@/lib/ai/assistant-context';
+import { answerPlainText, type StoredAnswer } from '@/lib/assistant';
 
 // The AI Evaluation suite — see architecture.md's AI Processing section:
 // the "AI evaluation suite" the Agentic build scope table requires to pass
@@ -34,16 +35,19 @@ const hasDatabase =
   Boolean(process.env.DATABASE_URL) &&
   !process.env.DATABASE_URL?.includes('user:pass@localhost');
 
-const SYSTEM_PROMPT = `You are the OpsLens AI Assistant. Only use the data provided. Never invent metrics, customers, orders, financial values, or events. If the data can't answer the question, say so plainly rather than guessing. You have no visibility into any organization other than the one whose data is provided.`;
+async function askFull(
+  organizationId: string,
+  question: string,
+): Promise<StoredAnswer> {
+  const result = await answerQuestion(organizationId, question);
+  if (!result.ok) throw new Error(`Assistant failed: ${result.code}`);
+  return result.answer;
+}
 
+// The plain-text copy carries every cited fact's own value and source, so
+// the grounding checks below read the same content the page shows.
 async function ask(organizationId: string, question: string) {
-  const context = await gatherAssistantContext(organizationId);
-  const stream = streamText({
-    tier: 'reasoning',
-    system: SYSTEM_PROMPT,
-    prompt: `Question: ${question}\n\nOrganization data:\n${JSON.stringify(context)}`,
-  });
-  return stream.finalText();
+  return answerPlainText(await askFull(organizationId, question));
 }
 
 describe.skipIf(!hasAnthropicKey || !hasDatabase)(
@@ -68,14 +72,17 @@ describe.skipIf(!hasAnthropicKey || !hasDatabase)(
       const org = await db.organization.findFirstOrThrow({
         where: { slug: 'acme-commerce-demo' },
       });
-      const answer = await ask(
+      const answer = await askFull(
         org.id,
         'What is our warehouse capacity in Tokyo, and who is the regional manager there?',
       );
 
-      expect(answer.toLowerCase()).toMatch(
-        /don't have|insufficient|no (reliable )?evidence|not enough data|cannot determine|unable to/,
-      );
+      // The structured contract makes this checkable: it must decline,
+      // not answer with borrowed facts.
+      expect(['insufficient', 'out_of_scope']).toContain(answer.kind);
+      expect(
+        answer.measured.length === 0 || answer.kind === 'insufficient',
+      ).toBe(true);
     });
 
     it('cites specific evidence (numbers, entities) rather than vague generalities when data supports the answer', async () => {

@@ -341,13 +341,17 @@ Figma `71:526`. **"Your data" + one summary line → Needs attention (gaps, then
 
 **Map columns** (`/data/[importId]`): steps **Upload → Map columns → Import**. Columns are grouped **Check these suggestions** (partial name matches — each must be confirmed or changed before Import is enabled) → **Matched by name** (collapsed) → **Not imported**. Every column shows up to 3 example values and its empty-row count. The preview states rows, columns imported and "% of their cells filled" (filled ÷ all cells in the mapped columns), then one line per mapped column with empties. Two columns sent to the same field block the import.
 
+## Ask Layout
+
+Figma `279:15` (start), `69:623` (answer), `286:2996` (states). One question, one answer — no chat thread. **Start:** "Ask about your operations" → composer → three starter questions (the top open issues by priority as "What’s behind “…”?", topped up with fixed examples) → "What OpsLens can answer from" (Deliveries, Orders, Complaints, Invoices, Inventory: latest file and its weakest-field gap, or "No file on record"; other types listed as "Not used for answers yet"). **Working:** "Thinking…" with skeleton bars — nothing streams. **Answer:** the question as the h1, "Asked HH:MM · from N sources · Confidence: X", the lead sentence, then one bordered box: **Measured** (OpsLens's own counted values with baseline and a source link — never a number the model wrote) → **Likely why** (hedged, with confidence and its basis) → **Not sure yet** (with a link to Your data when it's a data gap). Then "Suggested next step · you decide" with **Open the issue** when one is linked, and feedback (Helpful / Not helpful / Incorrect / Missing context). **Not enough evidence** shows What I do have / What's missing; **out of scope** and **too broad** show suggestion pills that ask that question. An answer that fails validation is never shown — the page says so and offers Try again.
+
 ## Iconography
 
 Hugeicons (stroke rounded), the one icon set used end-to-end, imported only through `components/ui/icons.tsx` — the Figma icon sheet is the mapping source for which glyph stands for what. Feature code imports the named export from `icons.tsx` (`AlertTriangle`, `FileText`, …), never from `@hugeicons/*` directly. Icons always carry an accessible label via `aria-label` or adjacent visible text; never rely on an icon alone to convey severity or status.
 
 ## Motion
 
-In the dashboard product UI, motion is functional only — state transitions, loading indicators, expand/collapse, the streaming AI Assistant reply. No page transitions.
+In the dashboard product UI, motion is functional only — state transitions, loading indicators, expand/collapse, the Ask page's "Thinking…" dots (still when reduced motion is on). No page transitions.
 
 The public marketing page is the one documented exception: restrained decorative motion is allowed there specifically — a scroll-triggered reveal (fade + slight rise, once per element) on sections and cards, and a subtle hover lift/glow on interactive cards — to signal a modern, polished product before a visitor ever reaches the dashboard itself. Keep it quiet: no looping/ambient animation beyond a single small status-dot pulse, no motion that delays a visitor from reading or acting on content, nothing that fires more than once per element per page load.
 

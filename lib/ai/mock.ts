@@ -1,6 +1,4 @@
-import { EventEmitter } from 'events';
 import { env } from '@/lib/env';
-import type { TextStream } from '@/lib/ai/client';
 
 // Dev-only stand-in for the real Claude API — see AGENTS.md's "walk me
 // through Deepseek" conversation: the developer needed to exercise the
@@ -166,67 +164,62 @@ export function getMockStructuredOutput(
       return mockRecommendations();
     case 'report_weekly_summary':
       return mockWeeklyReport(prompt);
+    case 'answer_question':
+      return mockAssistantAnswer(prompt);
     default:
       throw new Error(`No mock fixture registered for tool "${toolName}".`);
   }
 }
 
-// Same narrative and the same Answer/Evidence/Explanation/Uncertainty/
-// Recommended-next-step structure app/api/assistant/route.ts's real system
-// prompt requires. Static regardless of the question actually asked — see
-// createMockMessageStream's doc comment below for why that's an accepted
-// limitation here, not something worth building a real inference step for.
-const MOCK_ASSISTANT_ANSWER = `Answer: Deliveries have been taking longer over the past two weeks, and the pattern traces mainly to Supplier A.
-
-Evidence: Delivery delay counts rose to 14 in the last 30 days, up from a baseline of 6, and a supplier delay was logged for Supplier A shortly before the increase began.
-
-Explanation: A slowdown from Supplier A likely triggered a drop in available inventory and a subsequent warehouse backlog, both of which are consistent with delays working through the rest of the fulfillment chain.
-
-Uncertainty: This points to Supplier A specifically, but a closer comparison against their historical performance would help confirm how unusual this slowdown actually is.
-
-Recommended next step: Consider reaching out to Supplier A directly to understand the cause and get a timeline for recovery.`;
-
-/**
- * Fakes just enough of the Anthropic SDK's MessageStream surface for
- * app/api/assistant/route.ts's usage (`.on('text'|'end'|'error')`,
- * `.finalText()`, `.abort()`) — streamed in small chunks on a timer so the
- * UI's streaming behavior is actually exercised, not just its final state.
- * Returns the same fixed answer regardless of the question asked; making
- * this vary by question would mean reimplementing a small inference engine
- * just for local testing, which is out of proportion to what this exists
- * for (exercising the chat UI, not evaluating answer quality — that's what
- * lib/ai/evaluation.test.ts's live-Claude suite is for).
- */
-export function createMockMessageStream(): TextStream {
-  const emitter = new EventEmitter();
-  const words = MOCK_ASSISTANT_ANSWER.split(' ');
-  let index = 0;
-  let aborted = false;
-
-  const emitNext = () => {
-    if (aborted) return;
-    if (index >= words.length) {
-      emitter.emit('end');
-      return;
-    }
-    const chunk = (index === 0 ? '' : ' ') + words[index];
-    emitter.emit('text', chunk);
-    index += 1;
-    setTimeout(emitNext, 15);
-  };
-  // Deferred so the caller's `.on(...)` calls (registered synchronously
-  // right after this function returns) are attached before the first emit.
-  setTimeout(emitNext, 10);
-
+// The Ask page's answer cites facts and issues only by the refs its prompt
+// lists ("F2 | …", "I1 | …"), so the fixture reads them from the prompt —
+// the same rule a real answer must meet to pass lib/assistant.ts's
+// resolveAnswerRefs. "Show me everything" gets the too-broad reply so that
+// state can be exercised locally too.
+function mockAssistantAnswer(prompt: string) {
+  const question = /^Question: (.*)$/m.exec(prompt)?.[1] ?? '';
+  if (/everything|all of it/i.test(question)) {
+    return {
+      kind: 'too_broad',
+      answer: null,
+      measured: [],
+      likelyWhy: null,
+      notSure: null,
+      nextStep: null,
+      suggestions: [
+        'Late deliveries',
+        'Stock-outs',
+        'Money owed',
+        'Complaints',
+      ],
+    };
+  }
+  const factRef = (label: RegExp) =>
+    new RegExp('^(F\\d+) \\| ' + label.source, 'm').exec(prompt)?.[1];
+  const measured = [
+    factRef(/Late deliveries/),
+    factRef(/Complaints, last 7 days/),
+    factRef(/Stock lines at or below/),
+  ].filter((ref): ref is string => Boolean(ref));
+  const issueRef = /^(I\d+) \|/m.exec(prompt)?.[1] ?? null;
   return {
-    on: (event: string, listener: (...args: never[]) => void) => {
-      emitter.on(event, listener as Parameters<typeof emitter.on>[1]);
-      return emitter;
+    kind: 'answered',
+    answer:
+      'Late deliveries are the main pressure point right now, and complaints are following the same pattern.',
+    measured,
+    likelyWhy: {
+      text: 'A slowdown from one supplier is a likely contributing factor: the delays started shortly after their shipments slipped.',
+      confidence: 'Medium',
+      basis: 'timing matches, cause not proven',
     },
-    finalText: async () => MOCK_ASSISTANT_ANSWER,
-    abort: () => {
-      aborted = true;
-      emitter.removeAllListeners();
+    notSure: {
+      text: 'Some delivery rows have no delivered date, so the delay count may change once they are filled in.',
+      dataGap: true,
     },
+    nextStep: {
+      text: 'Ask the supplier for a recovery date before reordering elsewhere.',
+      issueRef,
+    },
+    suggestions: [],
   };
 }

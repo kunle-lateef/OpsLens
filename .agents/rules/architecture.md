@@ -40,7 +40,7 @@ app/
 ├── api/
 │   ├── auth/                    auth provider route handlers (Auth.js callback routes)
 │   ├── uploads/                 signed upload URL issuance for CSV files
-│   └── assistant/                AI Assistant streamed-response route (the one direct Claude call — see AI Processing, below)
+│   └── assistant/                AI Assistant answer route (the one direct Claude call — see AI Processing, below)
 └── layout.tsx                   root layout
 
 components/
@@ -85,7 +85,7 @@ There is no `workers/` directory. Vercel Workflows runs inside the same Next.js 
 
 The Morning Brief (`app/(dashboard)/overview/`) is the first thing a user sees, every day the product is working — it must load fast and never require a client-side fetch before showing something meaningful. Server-render it.
 
-The rest of the dashboard can use client components where real interactivity is needed — filtering the Issues Feed, expanding an evidence panel, the AI Assistant's streaming chat — but data fetching happens on the server. Do not fetch from route handlers inside client components when a server component can pass the data down directly.
+The rest of the dashboard can use client components where real interactivity is needed — filtering the Issues Feed, expanding an evidence panel, the Ask page's composer and answer — but data fetching happens on the server. Do not fetch from route handlers inside client components when a server component can pass the data down directly.
 
 ## Data Flow
 
@@ -104,7 +104,7 @@ There are three kinds of writes in this app, and they carry different trust leve
 
 ## State Management
 
-There is no global state library. React state and server data are enough. If you feel the urge to add Redux, Zustand, or Jotai, stop and reconsider. The AI Assistant has real local interaction (streaming message state, in-flight follow-ups) but it is scoped to that view — `useState` plus server actions and the streamed route handler cover every case.
+There is no global state library. React state and server data are enough. If you feel the urge to add Redux, Zustand, or Jotai, stop and reconsider. The AI Assistant has real local interaction (the question in flight, the current answer, its feedback) but it is scoped to that view — `useState` plus server actions and the assistant route handler cover every case.
 
 ## Database Access
 
@@ -151,9 +151,11 @@ This is a test suite, run the same way as the unit/integration suite in `code-st
 
 ## AI Assistant — the one exception to "AI calls go through a Workflow"
 
-The AI Assistant's conversational endpoint (`app/api/assistant/route.ts`, `lib/ai/client.ts`'s `streamAssistantReply`) calls Claude directly from a route handler with a streamed response, **not** through `lib/workflows.ts`. This is a deliberate, narrow, developer-approved exception — decided because the pipeline-stage rule above exists to handle multi-minute, multi-stage background work, and a single conversational turn is neither. Streaming is the standard, expected UX for a chat interface.
+The AI Assistant's endpoint (`app/api/assistant/route.ts`, via `lib/ai/assistant.ts`'s `answerQuestion`) calls Claude directly from a route handler, **not** through `lib/workflows.ts`. This is a deliberate, narrow, developer-approved exception — decided because the pipeline-stage rule above exists to handle multi-minute, multi-stage background work, and a single question is neither.
 
-What still applies unchanged: the response is validated (non-empty, within expected length) before being persisted as an `AIInteraction`, never persisted unvalidated; every retrieval call the assistant makes is scoped to the requesting user's organization regardless of what the prompt asks for (see `security.md`'s AI Assistant Guardrails); the endpoint is rate-limited per user and per organization.
+**The answer is structured, not streamed** (developer-approved, replacing the earlier streamed five-section prose). OpsLens counts numbered facts itself (`lib/assistant-facts.ts` — "F1 | Late deliveries, last 7 days: 14 (9 the 7 days before) [Deliveries]") and lists open issues by ref ("I1"). The model calls `answer_question` and may only point at those refs; it never writes a number the page shows. The output is validated against `assistantAnswerOutputSchema` (each kind — answered, insufficient, out of scope, too broad — has its own required parts; an answer needs at least one measured fact), then `lib/assistant.ts`'s `resolveAnswerRefs` swaps refs for OpsLens's own values and **rejects the whole answer if any ref wasn't offered**. A rejected answer is never shown, in part or in full. Each question is answered on its own — no earlier answers are carried into the prompt.
+
+What still applies unchanged: the answer is validated before being persisted as an `AIInteraction` (structured answer in `sources`, a plain-text copy in `answer`), never persisted unvalidated; every retrieval call the assistant makes is scoped to the requesting user's organization regardless of what the prompt asks for (see `security.md`'s AI Assistant Guardrails); the endpoint is rate-limited per user and per organization.
 
 ## Deterministic Scores
 
@@ -224,6 +226,6 @@ This list exists to answer specific product questions (are users finding value, 
 - Do not reach for microservices. This is one app, using Vercel Workflows for anything that needs to run longer than a request.
 - Do not build a custom auth system from scratch. Auth.js is already the decision — see `AGENTS.md`'s Tech Stack section.
 - Do not store uploaded CSV files on the filesystem. Use the configured object storage in `lib/storage.ts`. The filesystem is ephemeral on Vercel.
-- Do not call the Claude API directly from a route handler or server action for anything beyond a single conversational turn. The ingestion and intelligence pipeline goes through `lib/workflows.ts`, not an inline `await` — the one narrow, documented exception is the AI Assistant's streamed reply, see AI Processing, above.
+- Do not call the Claude API directly from a route handler or server action for anything beyond a single conversational turn. The ingestion and intelligence pipeline goes through `lib/workflows.ts`, not an inline `await` — the one narrow, documented exception is the AI Assistant's answer, see AI Processing, above.
 - Do not let a pipeline stage write directly to the database without going through its Zod schema in `lib/ai/schemas.ts` first.
 - Do not add a queue/worker service (BullMQ, Redis, or otherwise) to handle background work. Vercel Workflows already covers this — see The Stack, above. If a specific job genuinely doesn't fit Workflows' model, stop and ask the developer rather than reintroducing separate infrastructure.

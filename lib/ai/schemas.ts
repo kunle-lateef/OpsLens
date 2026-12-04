@@ -377,3 +377,157 @@ export const weeklyMemoToolSchema = {
     'recommendations',
   ],
 } as const;
+
+// --- AI Assistant answer (Ask page) ---
+//
+// Developer-approved structured answer — see lib/assistant.ts. The model
+// cites numbered facts ("F3") that OpsLens counted itself, and open issues
+// ("I2"), by ref only; lib/assistant.ts's resolveAnswerRefs swaps them for
+// OpsLens's own values and rejects the answer if any ref wasn't offered.
+// Each kind has its own required parts, enforced by the refine below.
+
+const FACT_REF = /^F\d{1,3}$/;
+
+export const assistantAnswerOutputSchema = z
+  .object({
+    kind: z.enum(['answered', 'insufficient', 'out_of_scope', 'too_broad']),
+    answer: z.string().min(1).max(400).nullable(),
+    measured: z.array(z.string().regex(FACT_REF)).max(6),
+    likelyWhy: z
+      .object({
+        text: z.string().min(1).max(500),
+        confidence: confidenceLevelSchema,
+        basis: z.string().min(1).max(80),
+      })
+      .nullable(),
+    notSure: z
+      .object({
+        text: z.string().min(1).max(400),
+        dataGap: z.boolean(),
+      })
+      .nullable(),
+    nextStep: z
+      .object({
+        text: z.string().min(1).max(240),
+        issueRef,
+      })
+      .nullable(),
+    suggestions: z.array(z.string().min(1).max(80)).max(4),
+  })
+  .superRefine((value, ctx) => {
+    const need = (ok: boolean, message: string) => {
+      if (!ok) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+    };
+    switch (value.kind) {
+      case 'answered':
+        // Evidence outranks confidence: an answer with nothing measured
+        // behind it isn't shown.
+        need(value.answer !== null, 'An answer needs its lead sentence.');
+        need(value.measured.length > 0, 'An answer needs measured facts.');
+        break;
+      case 'insufficient':
+        need(value.notSure !== null, 'Say what is missing.');
+        break;
+      case 'out_of_scope':
+      case 'too_broad':
+        need(value.suggestions.length > 0, 'Offer questions to ask instead.');
+        need(
+          value.measured.length === 0 && value.likelyWhy === null,
+          'No evidence or explanation for a question it can’t answer.',
+        );
+        break;
+    }
+  });
+
+export type AssistantAnswerOutput = z.infer<typeof assistantAnswerOutputSchema>;
+
+export const assistantAnswerToolSchema = {
+  type: 'object',
+  properties: {
+    kind: {
+      type: 'string',
+      enum: ['answered', 'insufficient', 'out_of_scope', 'too_broad'],
+      description:
+        'answered: the facts answer it. insufficient: the data can’t answer it reliably. out_of_scope: not about this business’s operations. too_broad: asks for everything — ask which area instead.',
+    },
+    answer: {
+      type: ['string', 'null'],
+      description:
+        'answered: one or two plain sentences that answer the question directly. insufficient: what the data does show, or null. Otherwise null. Use only numbers that appear in the listed facts.',
+    },
+    measured: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'Refs of the listed facts that support the answer (e.g. ["F1", "F4"]), most important first, at most 6. Never a fact that isn’t listed.',
+    },
+    likelyWhy: {
+      type: ['object', 'null'],
+      properties: {
+        text: {
+          type: 'string',
+          description:
+            'The likely cause, hedged ("likely", "contributing factor") — never stated as proven.',
+        },
+        confidence: {
+          type: 'string',
+          enum: ['High', 'Medium', 'Low', 'InsufficientEvidence'],
+        },
+        basis: {
+          type: 'string',
+          description:
+            'Why that confidence, in a few words, e.g. "timing matches, cause not proven".',
+        },
+      },
+      required: ['text', 'confidence', 'basis'],
+      description: 'Only when the facts or issues suggest a cause; else null.',
+    },
+    notSure: {
+      type: ['object', 'null'],
+      properties: {
+        text: {
+          type: 'string',
+          description:
+            'What is uncertain or missing. For insufficient, what data would be needed.',
+        },
+        dataGap: {
+          type: 'boolean',
+          description:
+            'True when the uncertainty comes from missing or incomplete imported data.',
+        },
+      },
+      required: ['text', 'dataGap'],
+    },
+    nextStep: {
+      type: ['object', 'null'],
+      properties: {
+        text: {
+          type: 'string',
+          description:
+            'A practical suggestion the user decides on — never written as already done.',
+        },
+        issueRef: {
+          type: ['string', 'null'],
+          description:
+            'The ref of the listed issue where this would be decided (e.g. "I2"), or null.',
+        },
+      },
+      required: ['text', 'issueRef'],
+    },
+    suggestions: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'out_of_scope or too_broad: up to 4 short questions or areas the data can answer. Otherwise [].',
+    },
+  },
+  required: [
+    'kind',
+    'answer',
+    'measured',
+    'likelyWhy',
+    'notSure',
+    'nextStep',
+    'suggestions',
+  ],
+} as const;

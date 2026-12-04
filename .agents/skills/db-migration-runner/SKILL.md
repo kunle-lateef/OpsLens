@@ -191,6 +191,8 @@ A human decision recorded on a `Recommendation` (the transition out of `Pending`
 | id, organizationId, userId, sessionId, question, answer, model, context, sources, createdAt |
 |---|
 
+For the Ask page, `sources` holds `{ answer, factCount, issueCount }` — `answer` is the validated, ref-resolved `StoredAnswer` from `lib/assistant.ts` (versioned by `ANSWER_VERSION`) — and the `answer` column holds a plain-text copy. Bump `ANSWER_VERSION` if the stored shape changes.
+
 Do not store unnecessary sensitive information — see `security.md`'s Logging rules.
 
 ### Feedback
@@ -261,7 +263,7 @@ Do not store unnecessary sensitive information — see `security.md`'s Logging r
 | value | The metric's value at capture time, nullable |
 | capturedAt | |
 
-**Deliberately not `Metric`, despite the similar shape.** `Metric` is read wholesale — unfiltered by key — by both `detect-insights.ts` (AI insight detection) and `assistant-context.ts` (AI Assistant grounding), as real operational data. Writing dashboard-cache/trend-tracking rows into that same table would leak them into what the AI treats as grounded fact about the business. This table exists specifically so dashboard display state and AI input data never share storage. Same one-row-per-organization-per-calendar-day bucketing as `HealthScoreSnapshot`, for the same reason (the Morning Brief page wrote it on every view). **No longer written as of the Morning Brief redesign** — the risk-card trends it fed were removed from the page; the table and its history are kept so those trends can return.
+**Deliberately not `Metric`, despite the similar shape.** `Metric` is read wholesale — unfiltered by key — by `detect-insights.ts` (AI insight detection) as real operational data (the AI Assistant now counts its own facts — see `lib/assistant-facts.ts`). Writing dashboard-cache/trend-tracking rows into that same table would leak them into what the AI treats as grounded fact about the business. This table exists specifically so dashboard display state and AI input data never share storage. Same one-row-per-organization-per-calendar-day bucketing as `HealthScoreSnapshot`, for the same reason (the Morning Brief page wrote it on every view). **No longer written as of the Morning Brief redesign** — the risk-card trends it fed were removed from the page; the table and its history are kept so those trends can return.
 
 Important user actions involving `Recommendation` decisions, `Issue` status changes, permission changes, and data imports must produce a row here — `Recommendation`/`Issue` decisions are a direct extension of `AGENTS.md`'s Non-Negotiable #3 (a human decision is never silently overwritten, so it must be durably recorded); permission changes and data imports are this file's own reasonable extension of that same auditability principle, not something Non-Negotiables states explicitly — confirm with the developer if narrower coverage is actually intended.
 
