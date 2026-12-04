@@ -1,6 +1,7 @@
 import { cn } from '@/lib/cn';
 
-export type ConfidenceLevel = 'High' | 'Medium' | 'Low' | 'InsufficientEvidence';
+export type ConfidenceLevel =
+  'High' | 'Medium' | 'Low' | 'InsufficientEvidence';
 
 const CONFIDENCE_CONFIG: Record<
   ConfidenceLevel,
@@ -24,6 +25,13 @@ const CONFIDENCE_TEXT: Record<ConfidenceLevel, string> = {
 
 type ConfidenceTagProps = {
   confidence: ConfidenceLevel;
+  /**
+   * 'tag' (default) is the outlined tag. 'text' is plain caption text in
+   * the tertiary colour, for a confidence that sits at the end of a line
+   * on the page background (Reports). It passes AA in both themes, which
+   * the coloured tag doesn't on --color-surface-base.
+   */
+  variant?: 'tag' | 'text';
   className?: string;
 };
 
@@ -41,8 +49,27 @@ type ConfidenceTagProps = {
  * --color-surface-base (the page background, not a Card) at 4.32:1, just
  * under AA — don't place this tag outside a Card without rechecking.
  */
-export function ConfidenceTag({ confidence, className }: ConfidenceTagProps) {
+export function ConfidenceTag({
+  confidence,
+  variant = 'tag',
+  className,
+}: ConfidenceTagProps) {
   const config = CONFIDENCE_CONFIG[confidence];
+
+  if (variant === 'text') {
+    return (
+      <span
+        className={cn(
+          'text-(--color-text-tertiary) [font:var(--font-caption)]',
+          className,
+        )}
+      >
+        {confidence === 'InsufficientEvidence'
+          ? 'Not enough evidence yet'
+          : CONFIDENCE_TEXT[confidence]}
+      </span>
+    );
+  }
 
   return (
     <span

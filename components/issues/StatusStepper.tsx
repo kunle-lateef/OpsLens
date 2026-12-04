@@ -1,4 +1,5 @@
 import { cn } from '@/lib/cn';
+import type { StatusStep } from '@/lib/issue-detail';
 
 type IssueStatus =
   | 'Detected'
@@ -27,9 +28,28 @@ const STEPS: IssueStatus[] = [
   'Resolved',
 ];
 
+/** A step as the detailed stepper shows it: "today, 06:10 · Funmi". */
+export type StepperStep = Pick<
+  StatusStep,
+  'status' | 'label' | 'shortLabel' | 'state'
+> & { detail: string | null };
+
 type StatusStepperProps = {
   status: IssueStatus;
+  /**
+   * When given, the detailed stepper from Issue Detail (Figma 291:397):
+   * a dot and line per step with who moved it and when. Without it, the
+   * compact inline list.
+   */
+  steps?: StepperStep[];
   className?: string;
+};
+
+const STATE_TEXT: Record<StatusStep['state'], string> = {
+  done: 'done',
+  skipped: 'skipped',
+  current: 'current step',
+  upcoming: 'not yet',
 };
 
 /**
@@ -39,7 +59,13 @@ type StatusStepperProps = {
  * Dismissed is a separate terminal branch, not a step on the line — shown
  * with strikethrough per the documented mapping.
  */
-export function StatusStepper({ status, className }: StatusStepperProps) {
+export function StatusStepper({
+  status,
+  steps,
+  className,
+}: StatusStepperProps) {
+  if (steps) return <DetailedStepper steps={steps} className={className} />;
+
   if (status === 'Dismissed') {
     return (
       <span
@@ -98,6 +124,73 @@ export function StatusStepper({ status, className }: StatusStepperProps) {
                 className="h-px w-(--space-4) bg-(--color-border-subtle)"
               />
             )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function DetailedStepper({
+  steps,
+  className,
+}: {
+  steps: StepperStep[];
+  className?: string;
+}) {
+  return (
+    <ol aria-label="Issue status" className={cn('grid grid-cols-5', className)}>
+      {steps.map((step, index) => {
+        const next = steps[index + 1];
+        const reached = step.state === 'done' || step.state === 'current';
+        return (
+          <li
+            key={step.status}
+            aria-current={step.state === 'current' ? 'step' : undefined}
+            className="flex min-w-0 flex-col gap-(--space-2)"
+          >
+            <div aria-hidden="true" className="flex items-center">
+              <span
+                className={cn(
+                  'size-(--space-3) shrink-0 rounded-(--radius-full) border-2',
+                  step.state === 'done' &&
+                    (step.status === 'Dismissed'
+                      ? 'border-(--color-neutral) bg-(--color-neutral)'
+                      : 'border-(--color-success) bg-(--color-success)'),
+                  step.state === 'current' &&
+                    'border-(--color-brand-accent) bg-(--color-brand-tint-medium)',
+                  (step.state === 'skipped' || step.state === 'upcoming') &&
+                    'border-(--color-border-strong)',
+                )}
+              />
+              {next && (
+                <span
+                  className={cn(
+                    'h-0.5 flex-1',
+                    reached &&
+                      (next.state === 'done' || next.state === 'current')
+                      ? 'bg-(--color-success)'
+                      : 'bg-(--color-border-subtle)',
+                  )}
+                />
+              )}
+            </div>
+            <span
+              className={cn(
+                'pr-(--space-2) [font:var(--font-caption)] sm:[font:var(--font-label-md)]',
+                reached
+                  ? 'text-(--color-text-primary)'
+                  : 'text-(--color-text-tertiary)',
+                step.status === 'Dismissed' && 'line-through',
+              )}
+            >
+              <span className="sm:hidden">{step.shortLabel}</span>
+              <span className="hidden sm:inline">{step.label}</span>
+              <span className="sr-only">, {STATE_TEXT[step.state]}</span>
+            </span>
+            <span className="hidden truncate pr-(--space-2) text-(--color-text-tertiary) [font:var(--font-caption)] sm:block">
+              {step.detail ?? '—'}
+            </span>
           </li>
         );
       })}

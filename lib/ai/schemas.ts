@@ -234,3 +234,146 @@ export const weeklyReportToolSchema = {
     'recommendedPriorities',
   ],
 } as const;
+
+// --- Weekly memo (the report's second shape, Figma "Reports — Weekly ---
+// --- memo", 71:3123). The one above stays so earlier reports still open. ---
+//
+// The model may point at an issue only by the short ref it was given in
+// the prompt ("I1", "I3"); lib/reports.ts maps refs back to real issue ids
+// and rejects the whole report if any ref wasn't offered. It never states
+// a confidence: the page shows the cited issue's recorded confidence.
+
+const ISSUE_REF = /^I\d{1,2}$/;
+const issueRef = z.string().regex(ISSUE_REF).nullable();
+
+const memoItemSchema = z.object({
+  text: z.string().min(1).max(240),
+  issueRef,
+});
+
+export const weeklyMemoOutputSchema = z.object({
+  headline: z.string().min(1).max(90),
+  summary: z.string().min(1).max(700),
+  wentWrong: z.array(memoItemSchema).max(5),
+  worthWatching: z.array(memoItemSchema).max(5),
+  wentWell: z.array(memoItemSchema).max(5),
+  // An estimate must rest on a cited issue, so it can show that issue's
+  // confidence rather than one the model made up.
+  estimates: z
+    .array(
+      z.object({
+        text: z.string().min(1).max(240),
+        issueRef: z.string().regex(ISSUE_REF),
+      }),
+    )
+    .max(3),
+  recommendations: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(120),
+        reason: z.string().min(1).max(240),
+        issueRef,
+      }),
+    )
+    .max(3),
+});
+
+export type WeeklyMemoOutput = z.infer<typeof weeklyMemoOutputSchema>;
+
+const memoItemJson = {
+  type: 'object',
+  properties: {
+    text: { type: 'string', description: 'One plain sentence.' },
+    issueRef: {
+      type: ['string', 'null'],
+      description:
+        'The ref of the listed issue this is about (e.g. "I2"), or null if none of them.',
+    },
+  },
+  required: ['text', 'issueRef'],
+} as const;
+
+export const weeklyMemoToolSchema = {
+  type: 'object',
+  properties: {
+    headline: {
+      type: 'string',
+      description:
+        'The week in under 10 words, plain and factual, e.g. "A late restock reached customers".',
+    },
+    summary: {
+      type: 'string',
+      description:
+        'Two to four sentences on what happened this week and how the parts connect. Facts only.',
+    },
+    wentWrong: {
+      type: 'array',
+      items: memoItemJson,
+      description: 'What got worse this week — historical fact, not guesses.',
+    },
+    worthWatching: {
+      type: 'array',
+      items: memoItemJson,
+      description:
+        'Signals that are not yet confirmed. Usually an issue with Low confidence or not enough evidence.',
+    },
+    wentWell: {
+      type: 'array',
+      items: memoItemJson,
+      description: 'What improved or held up this week — historical fact.',
+    },
+    estimates: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          text: {
+            type: 'string',
+            description:
+              'What may happen next week, hedged ("may", "could"), never stated as certain.',
+          },
+          issueRef: {
+            type: 'string',
+            description: 'The ref of the listed issue this estimate rests on.',
+          },
+        },
+        required: ['text', 'issueRef'],
+      },
+      description:
+        'At most three forward-looking estimates, each resting on a listed issue.',
+    },
+    recommendations: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: {
+            type: 'string',
+            description: 'A suggested next step, as an imperative.',
+          },
+          reason: {
+            type: 'string',
+            description: 'The fact from the data that makes it worth doing.',
+          },
+          issueRef: {
+            type: ['string', 'null'],
+            description:
+              'The ref of the listed issue where this would be decided, or null.',
+          },
+        },
+        required: ['title', 'reason', 'issueRef'],
+      },
+      description:
+        'At most three suggestions for the user to decide on. Never written as decisions already made.',
+    },
+  },
+  required: [
+    'headline',
+    'summary',
+    'wentWrong',
+    'worthWatching',
+    'wentWell',
+    'estimates',
+    'recommendations',
+  ],
+} as const;

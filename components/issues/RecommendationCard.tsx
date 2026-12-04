@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { ConfidenceTag } from '@/components/ui/ConfidenceTag';
 import { decideOnRecommendation } from '@/app/(dashboard)/issues/actions';
+import { cn } from '@/lib/cn';
 
 const DECISION_TOAST: Record<
   'Accepted' | 'Rejected' | 'Modified' | 'Dismissed',
@@ -51,8 +52,22 @@ const STATUS_LABEL: Record<RecommendationData['status'], string> = {
  */
 export function RecommendationCard({
   recommendation,
+  variant = 'card',
+  decidedNote,
+  className,
 }: {
   recommendation: RecommendationData;
+  /**
+   * 'card' (default): a Card. 'plain': no card, a labelled "Suggested next
+   * step" block for the Issues preview pane (Figma 213:433), with Dismiss
+   * set apart from the other decisions. 'decision': Issue Detail's Decision
+   * section (Figma 297:392) — a pending one is the bordered "not decided"
+   * block; a decided one shrinks to a one-line record (297:419).
+   */
+  variant?: 'card' | 'plain' | 'decision';
+  /** Who decided and when, for a decided 'decision' row: "Accepted by Ada · today, 11:40". */
+  decidedNote?: string;
+  className?: string;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -78,12 +93,91 @@ export function RecommendationCard({
 
   const isDecided = recommendation.status !== 'Pending';
 
-  return (
-    <Card className="flex flex-col gap-(--space-2)">
-      <div className="flex items-center justify-between">
-        <span className="[font:var(--font-h3)]">{recommendation.title}</span>
-        <ConfidenceTag confidence={recommendation.confidence} />
+  if (variant === 'decision' && isDecided) {
+    const settledWell =
+      recommendation.status === 'Accepted' ||
+      recommendation.status === 'Completed';
+    return (
+      <div
+        className={cn(
+          'flex items-center gap-(--space-3) rounded-(--radius-lg) border border-(--color-border-subtle) px-(--space-4) py-(--space-3)',
+          className,
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            'size-(--space-2) shrink-0 rounded-(--radius-full)',
+            settledWell ? 'bg-(--color-success)' : 'bg-(--color-neutral)',
+          )}
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-(--space-0-5)">
+          <p
+            className={cn(
+              'text-(--color-text-primary) [font:var(--font-body-emphasis)]',
+              recommendation.status === 'Dismissed' &&
+                'text-(--color-text-secondary) line-through',
+            )}
+          >
+            {recommendation.title}
+          </p>
+          <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">
+            {decidedNote ?? STATUS_LABEL[recommendation.status]}
+          </p>
+        </div>
+        <p className="hidden shrink-0 text-(--color-text-tertiary) [font:var(--font-caption)] sm:block">
+          Can’t be changed by a later analysis
+        </p>
       </div>
+    );
+  }
+
+  const isDecision = variant === 'decision';
+  const isPlain = variant === 'plain' || isDecision;
+  const Wrapper = isPlain ? 'section' : Card;
+
+  return (
+    <Wrapper
+      aria-label={isPlain ? 'Suggested next step' : undefined}
+      className={cn(
+        'flex flex-col',
+        isPlain ? 'gap-(--space-3)' : 'gap-(--space-2)',
+        isDecision &&
+          'rounded-(--radius-xl) border border-(--color-border-selected) px-(--space-5) py-(--space-4)',
+        className,
+      )}
+    >
+      {isPlain ? (
+        <>
+          <div className="flex items-center gap-(--space-2)">
+            <span
+              className={cn(
+                'uppercase [font:var(--font-mono-caption)]',
+                isDecision
+                  ? 'text-(--color-brand-accent)'
+                  : 'text-(--color-text-tertiary)',
+              )}
+            >
+              {isDecision
+                ? 'Suggested next step · not decided'
+                : 'Suggested next step'}
+            </span>
+            <span
+              aria-hidden="true"
+              className="h-px flex-1 bg-(--color-border-subtle)"
+            />
+            <ConfidenceTag confidence={recommendation.confidence} />
+          </div>
+          <p className="text-(--color-text-primary) [font:var(--font-h3)]">
+            {recommendation.title}
+          </p>
+        </>
+      ) : (
+        <div className="flex items-center justify-between">
+          <span className="[font:var(--font-h3)]">{recommendation.title}</span>
+          <ConfidenceTag confidence={recommendation.confidence} />
+        </div>
+      )}
       {recommendation.description && (
         <p className="text-(--color-text-secondary) [font:var(--font-body)]">
           {recommendation.description}
@@ -141,10 +235,16 @@ export function RecommendationCard({
               variant="ghost"
               disabled={isPending}
               onClick={() => decide('Dismissed')}
+              className={cn(isPlain && 'ml-auto')}
             >
               Dismiss
             </Button>
           </div>
+          {isPlain && (
+            <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">
+              Each choice records your decision. OpsLens doesn’t act on it.
+            </p>
+          )}
           {error && (
             <p
               role="alert"
@@ -155,6 +255,6 @@ export function RecommendationCard({
           )}
         </div>
       )}
-    </Card>
+    </Wrapper>
   );
 }

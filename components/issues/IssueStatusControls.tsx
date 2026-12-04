@@ -13,6 +13,12 @@ import {
   DialogFooter,
   DialogClose,
 } from '@/components/ui/Dialog';
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/Popover';
 import { updateIssueStatus } from '@/app/(dashboard)/issues/actions';
 
 type IssueStatusControlsProps = {
@@ -24,6 +30,13 @@ type IssueStatusControlsProps = {
     | 'InProgress'
     | 'Resolved'
     | 'Dismissed';
+  /**
+   * 'all' (default): every move as a row of buttons. 'progress': a quiet
+   * "Change" menu with the moves that keep the issue open, for the Status
+   * fact on Issue Detail. 'close': "Mark resolved" and "Dismiss issue",
+   * each confirmed first, for Issue Detail's "Close the issue" block.
+   */
+  mode?: 'all' | 'progress' | 'close';
 };
 
 // Resolved and Dismissed are the two statuses IssueStatusControls itself
@@ -33,6 +46,7 @@ type IssueStatusControlsProps = {
 const ACTIONS: {
   status: 'Acknowledged' | 'InProgress' | 'Resolved' | 'Dismissed';
   label: string;
+  closeLabel?: string;
   confirm?: { title: string; description: string; confirmLabel: string };
 }[] = [
   { status: 'Acknowledged', label: 'Acknowledge' },
@@ -40,6 +54,7 @@ const ACTIONS: {
   {
     status: 'Resolved',
     label: 'Resolve',
+    closeLabel: 'Mark resolved',
     confirm: {
       title: 'Resolve this issue?',
       description:
@@ -50,6 +65,7 @@ const ACTIONS: {
   {
     status: 'Dismissed',
     label: 'Dismiss',
+    closeLabel: 'Dismiss issue',
     confirm: {
       title: 'Dismiss this issue?',
       description:
@@ -72,6 +88,7 @@ const STATUS_TOAST: Record<
 export function IssueStatusControls({
   issueId,
   status,
+  mode = 'all',
 }: IssueStatusControlsProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -96,19 +113,74 @@ export function IssueStatusControls({
     });
   }
 
+  const errorLine = error && (
+    <p
+      role="alert"
+      className="text-(--color-critical) [font:var(--font-caption)]"
+    >
+      {error}
+    </p>
+  );
+
+  if (mode === 'progress') {
+    const moves = ACTIONS.filter(
+      (action) => !action.confirm && action.status !== status,
+    );
+    if (moves.length === 0) return null;
+    return (
+      <span className="inline-flex flex-col">
+        <Popover>
+          <PopoverTrigger
+            aria-label="Change status"
+            disabled={isPending}
+            className="rounded-(--radius-sm) text-(--color-brand-accent) [font:var(--font-label-md)] hover:underline focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none disabled:opacity-50"
+          >
+            Change
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="flex min-w-(--space-40) flex-col p-(--space-1)"
+          >
+            {moves.map((action) => (
+              <PopoverClose key={action.status} asChild>
+                <button
+                  type="button"
+                  onClick={() => handleClick(action.status)}
+                  className="rounded-(--radius-sm) px-(--space-3) py-(--space-2) text-left text-(--color-text-primary) [font:var(--font-label-md)] hover:bg-(--color-surface-base) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
+                >
+                  {action.label}
+                </button>
+              </PopoverClose>
+            ))}
+          </PopoverContent>
+        </Popover>
+        {errorLine}
+      </span>
+    );
+  }
+
+  const visible = ACTIONS.filter(
+    (action) =>
+      action.status !== status && (mode === 'all' || Boolean(action.confirm)),
+  );
+
   return (
     <div className="flex flex-col gap-(--space-2)">
       <div className="flex flex-wrap gap-(--space-2)">
-        {ACTIONS.filter((action) => action.status !== status).map((action) =>
+        {visible.map((action) =>
           action.confirm ? (
             <Dialog key={action.status}>
               <DialogTrigger asChild>
                 <Button
                   size="sm"
-                  variant={action.status === 'Dismissed' ? 'ghost' : 'secondary'}
+                  variant={
+                    action.status === 'Dismissed' ? 'ghost' : 'secondary'
+                  }
                   disabled={isPending}
                 >
-                  {action.label}
+                  {mode === 'close'
+                    ? (action.closeLabel ?? action.label)
+                    : action.label}
                 </Button>
               </DialogTrigger>
               <DialogContent>
@@ -147,14 +219,7 @@ export function IssueStatusControls({
           ),
         )}
       </div>
-      {error && (
-        <p
-          role="alert"
-          className="text-(--color-critical) [font:var(--font-caption)]"
-        >
-          {error}
-        </p>
-      )}
+      {errorLine}
     </div>
   );
 }

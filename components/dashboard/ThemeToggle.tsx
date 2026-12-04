@@ -41,12 +41,35 @@ function setTheme(light: boolean) {
   listeners.forEach((listener) => listener());
 }
 
-export function ThemeToggle() {
+type ThemeToggleProps = {
+  // "menu" renders a full-width labelled row for the sidebar's account menu
+  // (the redesigned top bar no longer carries an icon-only toggle).
+  variant?: 'icon' | 'menu';
+};
+
+export function ThemeToggle({ variant = 'icon' }: ThemeToggleProps) {
   const isLight = useSyncExternalStore(
     subscribe,
     getSnapshot,
     getServerSnapshot,
   );
+
+  if (variant === 'menu') {
+    return (
+      <button
+        type="button"
+        onClick={() => setTheme(!isLight)}
+        className="flex min-h-(--space-10) items-center gap-(--space-2-5) rounded-(--radius-sm) px-(--space-2-5) text-left text-(--color-text-primary) [font:var(--font-label-md)] hover:bg-(--color-surface-base) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
+      >
+        {isLight ? (
+          <Moon size={16} aria-hidden="true" />
+        ) : (
+          <Sun size={16} aria-hidden="true" />
+        )}
+        {isLight ? 'Switch to dark mode' : 'Switch to light mode'}
+      </button>
+    );
+  }
 
   return (
     <Button

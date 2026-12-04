@@ -24,7 +24,7 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          'z-20 rounded-(--radius-md) border border-(--color-border-strong) bg-(--color-surface-elevated) shadow-lg',
+          'z-50 rounded-(--radius-md) border border-(--color-border-strong) bg-(--color-surface-elevated) shadow-lg',
           'origin-[--radix-popover-content-transform-origin] scale-95 opacity-0 transition-[opacity,transform] duration-150 ease-out data-[state=open]:scale-100 data-[state=open]:opacity-100 motion-reduce:transition-none motion-reduce:data-[state=open]:scale-100',
           'focus-visible:outline-none',
           className,

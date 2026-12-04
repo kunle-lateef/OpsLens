@@ -281,6 +281,16 @@ const SEMANTIC_COLORS = [
     light: '--color-light-border-strong-interactive',
   },
   {
+    name: '--color-border-control',
+    dark: '--color-dark-border-control',
+    light: '--color-light-border-control',
+  },
+  {
+    name: '--color-border-selected',
+    dark: '--color-dark-border-selected',
+    light: '--color-light-border-selected',
+  },
+  {
     name: '--color-focus-ring',
     dark: '--color-dark-focus-ring',
     light: '--color-light-focus-ring',
@@ -339,8 +349,8 @@ function renderSemanticSpacing(spacingVars) {
 // its 8 rows map cleanly onto a single breakpoint's named style in the Figma
 // export (e.g. its documented --font-h1 spec exactly matches this file's
 // "heading 2" bold values, not "heading 1"; --font-h3 matches "body" semibold;
-// --font-body matches "body small" regular; and --font-caption's documented
-// 11px size has no matching token at any breakpoint at all). Aliasing it to
+// --font-body matches "body small" regular; and --font-caption was raised from 11px
+// to 12px/16px for legibility (ui-ux-pro-max review, Dec 2026)). Aliasing it to
 // the nearest coincidentally-matching token would silently misname that token.
 // Each entry becomes a single `font` shorthand variable, matching how
 // design-system.md's table names the token (a bare `--font-h1`, not split
@@ -361,8 +371,36 @@ const SEMANTIC_TYPE_SCALE = [
   { name: '--font-body', size: 14, lineHeight: 20, weight: 400 },
   { name: '--font-body-emphasis', size: 14, lineHeight: 20, weight: 600 },
   { name: '--font-label', size: 12, lineHeight: 16, weight: 500 },
-  { name: '--font-caption', size: 11, lineHeight: 14, weight: 400 },
+  // 13px label added for the 2026 dashboard redesign (Figma
+  // "Desktop/Label/Medium"): nav items, button labels, chips and links.
+  // --font-label stays 12px for badges and table headers.
+  { name: '--font-label-md', size: 13, lineHeight: 18, weight: 500 },
+  { name: '--font-caption', size: 12, lineHeight: 16, weight: 400 },
+  // Mono captions (Figma "OpsLens/Mono Caption") for IDs like OPS-139,
+  // counts, section labels and keyboard hints. Line height 1.4 matches the
+  // Figma style; family comes from next/font in app/layout.tsx.
+  {
+    name: '--font-mono-caption',
+    size: 12,
+    lineHeight: '1.4',
+    weight: 500,
+    family: 'var(--font-family-mono)',
+  },
+  // Mono labels (Figma "OpsLens/Mono Label"): figures in tables and lists
+  // (evidence values, impact amounts, rank numbers) set beside 14px text.
+  {
+    name: '--font-mono-label',
+    size: 13,
+    lineHeight: '1.4',
+    weight: 500,
+    family: 'var(--font-family-mono)',
+  },
 ];
+
+// JetBrains Mono is self-hosted by next/font, which exposes it as
+// --font-jetbrains-mono on <html>; the system mono stack is the fallback.
+const FONT_FAMILY_MONO =
+  'var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 function renderSemanticTypography() {
   const lines = [
@@ -370,10 +408,19 @@ function renderSemanticTypography() {
     '  /* fixed values independent of the raw per-breakpoint tokens above,   */',
     "  /* see build-tokens.js's comment on SEMANTIC_TYPE_SCALE for why.      */",
     `  --font-family-base: ${FONT_FAMILY_BASE};`,
+    `  --font-family-mono: ${FONT_FAMILY_MONO};`,
   ];
-  for (const { name, size, lineHeight, weight } of SEMANTIC_TYPE_SCALE) {
+  for (const {
+    name,
+    size,
+    lineHeight,
+    weight,
+    family,
+  } of SEMANTIC_TYPE_SCALE) {
+    const leading =
+      typeof lineHeight === 'number' ? `${lineHeight}px` : lineHeight;
     lines.push(
-      `  ${name}: ${weight} ${size}px/${lineHeight}px var(--font-family-base);`,
+      `  ${name}: ${weight} ${size}px/${leading} ${family ?? 'var(--font-family-base)'};`,
     );
   }
   return lines.join('\n');
@@ -460,7 +507,7 @@ ${semanticColorsLight}
 
   fs.writeFileSync(OUTPUT_FILE, css, 'utf8');
 
-  const semanticTypographyCount = SEMANTIC_TYPE_SCALE.length + 1; // +1 for --font-family-base
+  const semanticTypographyCount = SEMANTIC_TYPE_SCALE.length + 2; // +2 for --font-family-base and --font-family-mono
   const total =
     colorVars.length +
     fontVars.length +

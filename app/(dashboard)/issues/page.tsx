@@ -1,124 +1,246 @@
 import Link from 'next/link';
-import { SearchX, CircleCheck } from '@/components/ui/icons';
-import { getSession } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { IssueSeverity } from '@prisma/client';
-import { Button } from '@/components/ui/Button';
+
+import { CircleCheck, SearchX } from '@/components/ui/icons';
+import { buttonVariants } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { FilterChips } from '@/components/issues/FilterChips';
-import { SearchInput } from '@/components/issues/SearchInput';
-import { IssuesTable } from '@/components/issues/IssuesTable';
+import { IssueList, type IssueListRow } from '@/components/issues/IssueList';
+import {
+  IssuePreview,
+  type IssuePreviewData,
+} from '@/components/issues/IssuePreview';
+import { IssuesToolbar } from '@/components/issues/IssuesToolbar';
+import { getSession } from '@/lib/auth';
+import { formatMoney } from '@/lib/brief-format';
+import { db } from '@/lib/db';
+import {
+  FEED_ISSUE_SELECT,
+  ISSUE_SORT_LABEL,
+  QUICK_FILTER_LABEL,
+  countByFilter,
+  isClosed,
+  issueRowMeta,
+  issuesHref,
+  matchesFilter,
+  parseIssuesQuery,
+  sortIssues,
+  toFeedIssue,
+} from '@/lib/issues-feed';
 
-function isIssueSeverity(value: string | undefined): value is IssueSeverity {
-  return !!value && value in IssueSeverity;
-}
-
-// Operational issues requiring attention — see design-system.md's
-// Progressive Disclosure principle and the master spec's Issues Feed
-// section. A resolved or dismissed Issue is visually deprioritized, not
-// silently hidden — see design-system.md's Color semantics note.
+// Issues (Figma "Issues — Split view", 67:884): Open / Closed tabs, quick
+// filters and sort, the ranked list, and — from lg up — the selected issue
+// in a preview pane where the suggested next step can be decided. On phones
+// the list is the page and each row opens the issue's own page. Every
+// choice lives in the URL. A closed issue stays reachable under Closed,
+// never silently hidden.
 export default async function IssuesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ [key: string]: string | undefined }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await getSession();
-  const organizationId = session!.user.organizationId;
-  const { severity: severityParam, q } = await searchParams;
-  const severityFilter = isIssueSeverity(severityParam) ? severityParam : null;
-  const searchTerm = q?.trim() || null;
+  const { organizationId, id: userId } = session!.user;
+  const query = parseIssuesQuery(await searchParams);
 
-  const issues = await db.issue.findMany({
-    where: {
-      organizationId,
-      ...(severityFilter ? { severity: severityFilter } : {}),
-      ...(searchTerm
-        ? { title: { contains: searchTerm, mode: 'insensitive' } }
-        : {}),
-    },
-    include: { insight: true },
-    orderBy: [{ priorityScore: 'desc' }, { detectedAt: 'desc' }],
-    take: 50,
-  });
+  const [rawIssues, organization] = await Promise.all([
+    db.issue.findMany({
+      where: { organizationId },
+      select: FEED_ISSUE_SELECT,
+    }),
+    db.organization.findUnique({
+      where: { id: organizationId },
+      select: { timezone: true },
+    }),
+  ]);
+  const timeZone = organization?.timezone ?? 'UTC';
+  const now = new Date();
 
-  // impactAmount comes back from Prisma as a Decimal instance, which isn't
-  // a plain serializable value — IssuesTable is a client component, so this
-  // converts it to a real number before it ever crosses that boundary
-  // rather than relying on downstream display code to coerce it.
-  const plainIssues = issues.map((issue) => ({
-    ...issue,
-    impactAmount:
-      issue.impactAmount === null ? null : Number(issue.impactAmount),
+  const allIssues = rawIssues.map(toFeedIssue);
+
+  const openIssues = allIssues.filter((issue) => !isClosed(issue.status));
+  const closedIssues = allIssues.filter((issue) => isClosed(issue.status));
+  const inView = query.view === 'open' ? openIssues : closedIssues;
+  const filterCounts = countByFilter(inView, userId);
+  const listed = sortIssues(
+    query.filter
+      ? inView.filter((issue) => matchesFilter(issue, query.filter!, userId))
+      : inView,
+    query.sort,
+  );
+
+  // The pane shows the picked issue, or the top of the list when none was
+  // picked (or the picked one isn't in this list any more).
+  const selectedId =
+    listed.find((issue) => issue.id === query.selected)?.id ??
+    listed[0]?.id ??
+    null;
+  const preview = selectedId
+    ? await getPreview(selectedId, organizationId)
+    : null;
+
+  const rows: IssueListRow[] = listed.map((issue) => ({
+    id: issue.id,
+    title: issue.title,
+    severity: issue.severity,
+    meta: issueRowMeta(issue, timeZone),
+    impact:
+      issue.impactAmount === null
+        ? null
+        : formatMoney(issue.impactAmount, issue.impactCurrency),
+    href: `/issues/${issue.id}`,
+    previewHref: issuesHref(query, { selected: issue.id }),
   }));
 
-  const active = plainIssues.filter(
-    (issue) => issue.status !== 'Resolved' && issue.status !== 'Dismissed',
-  );
-  const inactive = plainIssues.filter(
-    (issue) => issue.status === 'Resolved' || issue.status === 'Dismissed',
-  );
-
   return (
-    <div className="flex max-w-5xl flex-col gap-(--space-6)">
-      <div>
-        <h1 className="[font:var(--font-h1)]">Issues</h1>
-        <p className="text-(--color-text-secondary) [font:var(--font-body)]">
-          Every detected issue, ranked by real impact — severity, urgency,
-          and confidence.
-        </p>
-      </div>
+    // Bleeds to the edges of <main> (undoing its padding) so the toolbar
+    // and list borders run edge to edge; from lg up it fills the height and
+    // the list and pane scroll on their own.
+    <div className="-m-(--space-6) flex flex-col md:-mx-(--space-12) md:-my-(--space-8) lg:h-[calc(100%+var(--space-16))]">
+      <h1 className="px-(--space-6) pt-(--space-6) pb-(--space-2) text-(--color-text-primary) [font:var(--font-h1)] md:sr-only">
+        Issues
+      </h1>
 
-      <div className="flex flex-wrap items-end gap-(--space-4)">
-        <FilterChips active={severityFilter} />
-        <SearchInput initialValue={q ?? ''} />
-      </div>
+      <IssuesToolbar
+        query={query}
+        viewCounts={{ open: openIssues.length, closed: closedIssues.length }}
+        filterCounts={filterCounts}
+        className="shrink-0"
+      />
 
-      {active.length === 0 ? (
-        searchTerm || severityFilter ? (
-          <EmptyState
-            icon={SearchX}
-            title="No matching issues"
-            description={
-              searchTerm && severityFilter
-                ? `No open ${severityFilter} issues match "${searchTerm}".`
-                : searchTerm
-                  ? `No open issues match "${searchTerm}".`
-                  : `No open ${severityFilter} issues right now.`
-            }
-            action={
-              <Link href="/issues">
-                <Button variant="secondary" size="sm">
-                  Clear filters
-                </Button>
-              </Link>
-            }
-          />
-        ) : (
-          <EmptyState
-            icon={CircleCheck}
-            title="No open issues right now"
-            description="As operational data comes in, OpsLens will surface anything that needs your attention here."
-            action={
-              <Link href="/data">
-                <Button variant="secondary" size="sm">
+      {listed.length === 0 ? (
+        <div className="p-(--space-6)">
+          {query.filter ? (
+            <EmptyState
+              icon={SearchX}
+              title="No issues match this filter"
+              description={`Nothing ${query.view === 'open' ? 'open' : 'closed'} under “${QUICK_FILTER_LABEL[query.filter]}” right now.`}
+              action={
+                <Link
+                  href={issuesHref(query, { filter: null })}
+                  className={buttonVariants({
+                    variant: 'secondary',
+                    size: 'sm',
+                  })}
+                >
+                  Clear filter
+                </Link>
+              }
+            />
+          ) : query.view === 'open' ? (
+            <EmptyState
+              icon={CircleCheck}
+              title="No open issues right now"
+              description="As operational data comes in, OpsLens will surface anything that needs your attention here."
+              action={
+                <Link
+                  href="/data"
+                  className={buttonVariants({
+                    variant: 'secondary',
+                    size: 'sm',
+                  })}
+                >
                   Upload data
-                </Button>
-              </Link>
-            }
-          />
-        )
+                </Link>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={CircleCheck}
+              title="Nothing closed yet"
+              description="Issues you resolve or dismiss are kept here."
+            />
+          )}
+        </div>
       ) : (
-        <IssuesTable issues={active} />
-      )}
-
-      {inactive.length > 0 && (
-        <div className="flex flex-col gap-(--space-2)">
-          <h2 className="text-(--color-text-tertiary) [font:var(--font-h3)]">
-            Resolved & dismissed
-          </h2>
-          <IssuesTable issues={inactive} muted />
+        <div className="flex min-h-0 flex-1">
+          <IssueList
+            heading={
+              query.sort === 'priority'
+                ? 'By priority'
+                : `By ${ISSUE_SORT_LABEL[query.sort].toLowerCase()}`
+            }
+            rows={rows}
+            selectedId={selectedId}
+            muted={query.view === 'closed'}
+            className="w-full shrink-0 lg:w-(--space-96) lg:overflow-y-auto lg:border-r lg:border-(--color-border-subtle)"
+          />
+          {preview && (
+            <div className="hidden min-w-0 flex-1 overflow-y-auto lg:block">
+              <IssuePreview issue={preview} now={now} timeZone={timeZone} />
+            </div>
+          )}
         </div>
       )}
     </div>
   );
+}
+
+async function getPreview(
+  issueId: string,
+  organizationId: string,
+): Promise<IssuePreviewData | null> {
+  const issue = await db.issue.findFirst({
+    where: { id: issueId, organizationId },
+    select: {
+      id: true,
+      title: true,
+      severity: true,
+      status: true,
+      impactAmount: true,
+      impactCurrency: true,
+      detectedAt: true,
+      assignee: { select: { name: true } },
+      insight: {
+        select: {
+          type: true,
+          summary: true,
+          confidence: true,
+          evidence: {
+            orderBy: { relevanceScore: { sort: 'desc', nulls: 'last' } },
+            select: {
+              id: true,
+              sourceType: true,
+              description: true,
+              metricValue: true,
+              comparisonValue: true,
+              period: true,
+            },
+          },
+        },
+      },
+      // A pending recommendation first (the decision to make); otherwise
+      // the most recent one, shown with the decision already recorded.
+      recommendations: {
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          expectedImpact: true,
+          rationale: true,
+          confidence: true,
+          status: true,
+        },
+      },
+    },
+  });
+  if (!issue) return null;
+
+  const recommendation =
+    issue.recommendations.find((r) => r.status === 'Pending') ??
+    issue.recommendations[0] ??
+    null;
+
+  return {
+    id: issue.id,
+    title: issue.title,
+    severity: issue.severity,
+    status: issue.status,
+    impactAmount:
+      issue.impactAmount === null ? null : Number(issue.impactAmount),
+    impactCurrency: issue.impactCurrency,
+    detectedAt: issue.detectedAt,
+    assigneeName: issue.assignee?.name ?? null,
+    insight: issue.insight,
+    recommendation,
+  };
 }

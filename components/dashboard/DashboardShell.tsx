@@ -2,35 +2,39 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Menu, X } from '@/components/ui/icons';
+
 import type { Notification } from '@prisma/client';
-import { OrgSwitcher } from '@/components/dashboard/OrgSwitcher';
-import { SidebarHeader } from '@/components/dashboard/SidebarHeader';
+
+import { Menu, X } from '@/components/ui/icons';
 import { NavSidebar } from '@/components/dashboard/NavSidebar';
 import { NotificationBell } from '@/components/dashboard/NotificationBell';
-import { ThemeToggle } from '@/components/dashboard/ThemeToggle';
-import { CommandPalette } from '@/components/dashboard/CommandPalette';
+import { OrgSwitcher } from '@/components/dashboard/OrgSwitcher';
+import { Topbar } from '@/components/dashboard/Topbar';
+import { UserMenu } from '@/components/dashboard/UserMenu';
 
 type DashboardShellProps = {
   organizationName: string;
+  roleName: string;
   userName: string;
-  avatarUrl?: string | null;
+  freshness: string;
+  openIssueCount: number;
   notifications: Notification[];
   unreadNotificationCount: number;
   children: React.ReactNode;
 };
 
-// The persistent w-56 sidebar (still exactly as before, md and up) has no
-// room to coexist with real content below that width — a real Playwright
-// check at 375px found genuine horizontal overflow, since the sidebar
-// previously had no responsive behavior at all. Below md, it collapses into
-// a top bar plus a slide-out drawer holding the same OrgSwitcher +
-// NavSidebar content, rather than a second, divergent mobile nav to keep in
-// sync.
+// Desktop (md and up): the grouped sidebar (Figma App/Sidebar) beside the top
+// bar (Figma App/Topbar). Below md the sidebar can't coexist with content, so
+// it moves into a slide-out drawer holding the same three parts. The Figma
+// mobile designs use a bottom tab bar instead; that waits on the open
+// mobile-navigation decision (Timeline, Departments, Reports, Settings and
+// Simulator have no tab yet), so the drawer keeps every page reachable for now.
 export function DashboardShell({
   organizationName,
+  roleName,
   userName,
-  avatarUrl,
+  freshness,
+  openIssueCount,
   notifications,
   unreadNotificationCount,
   children,
@@ -39,11 +43,9 @@ export function DashboardShell({
   const pathname = usePathname();
   const [lastPathname, setLastPathname] = useState(pathname);
 
-  // Close the drawer on navigation — otherwise it stays open behind the
-  // next page after tapping a nav link. Adjusting state during render
-  // (React's documented pattern for "reset state when a prop changes")
-  // rather than in an effect, which would cause an extra visible render
-  // where the new page briefly shows behind the still-open drawer.
+  // Close the drawer on navigation. Adjusting state during render (React's
+  // documented "reset state when a prop changes" pattern) instead of in an
+  // effect avoids a frame where the new page shows behind the open drawer.
   if (pathname !== lastPathname) {
     setLastPathname(pathname);
     setIsDrawerOpen(false);
@@ -52,60 +54,49 @@ export function DashboardShell({
   useEffect(() => {
     if (!isDrawerOpen) return;
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setIsDrawerOpen(false);
+      // Radix popovers and tooltips inside the drawer handle Escape first and
+      // mark it handled, so one press closes only the topmost layer.
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        setIsDrawerOpen(false);
+      }
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isDrawerOpen]);
 
-  // Header + nav at the top, account panel pinned to the bottom — NavSidebar
-  // already carries flex-1 (see its own className), so it fills the gap
-  // between them and pushes OrgSwitcher down regardless of how many nav
-  // items exist. SidebarHeader is just the logo now — notifications/theme
-  // live in the top-right bar below (desktop) or the mobile bar above
-  // (mobile), never duplicated into the sidebar itself.
   const sidebarContent = (
     <>
-      <SidebarHeader />
-      <NavSidebar />
-      <OrgSwitcher
-        organizationName={organizationName}
-        userName={userName}
-        avatarUrl={avatarUrl}
-      />
+      <OrgSwitcher organizationName={organizationName} roleName={roleName} />
+      <NavSidebar openIssueCount={openIssueCount} />
+      <UserMenu userName={userName} />
     </>
   );
 
   return (
-    // Locked to exactly the viewport height, with the shell itself never
-    // scrolling — sidebar, both headers, and the mobile drawer all stay
-    // fixed in place; only <main> (and NavSidebar's own nav list, if it
-    // ever outgrows a short viewport) scroll internally. Previously this
-    // was min-h-screen, so a tall page scrolled the whole document,
-    // carrying the sidebar and header away with it.
-    <div className="flex h-screen flex-col overflow-hidden md:flex-row">
-      <div className="grid shrink-0 grid-cols-[auto_1fr_auto] items-center border-b border-(--color-border-subtle) px-(--space-2) py-(--space-2) md:hidden">
+    // Locked to the viewport: only <main> (and the nav list, if it outgrows a
+    // short screen) scrolls, so the sidebar and top bar stay put.
+    <div className="flex h-screen flex-col overflow-hidden bg-(--color-surface-base) md:flex-row">
+      <div className="grid shrink-0 grid-cols-[auto_1fr_auto] items-center gap-(--space-2) border-b border-(--color-border-subtle) px-(--space-2) py-(--space-2) md:hidden">
         <button
           type="button"
           aria-label="Open menu"
           onClick={() => setIsDrawerOpen(true)}
-          className="flex items-center justify-center rounded-(--radius-sm) p-(--space-2) text-(--color-text-primary) hover:bg-(--color-surface-elevated) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
+          className="flex size-(--space-11) items-center justify-center rounded-(--radius-md) text-(--color-text-primary) hover:bg-(--color-surface-elevated) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
         >
           <Menu size={20} aria-hidden="true" />
         </button>
-        <span aria-hidden="true" />
-        <div className="flex items-center gap-(--space-1) justify-self-end">
-          <NotificationBell
-            notifications={notifications}
-            unreadCount={unreadNotificationCount}
-          />
-          <ThemeToggle />
-        </div>
+        <p className="truncate text-(--color-text-tertiary) [font:var(--font-caption)]">
+          {freshness}
+        </p>
+        <NotificationBell
+          notifications={notifications}
+          unreadCount={unreadNotificationCount}
+        />
       </div>
 
-      <div className="hidden w-56 shrink-0 flex-col border-r border-(--color-border-subtle) md:flex">
+      <aside className="hidden w-(--space-60) shrink-0 flex-col gap-(--space-6) border-r border-(--color-border-subtle) px-(--space-4) pt-(--space-5) pb-(--space-4) md:flex">
         {sidebarContent}
-      </div>
+      </aside>
 
       {isDrawerOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
@@ -119,14 +110,14 @@ export function DashboardShell({
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="relative flex h-full w-64 max-w-[80vw] flex-col bg-(--color-surface-base)"
+            className="relative flex h-full w-(--space-72) max-w-[85vw] flex-col gap-(--space-6) bg-(--color-surface-base) px-(--space-4) pt-(--space-2) pb-(--space-4)"
           >
-            <div className="flex items-center justify-end px-(--space-2) py-(--space-2)">
+            <div className="flex justify-end">
               <button
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setIsDrawerOpen(false)}
-                className="flex items-center justify-center rounded-(--radius-sm) p-(--space-2) text-(--color-text-primary) hover:bg-(--color-surface-elevated) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
+                className="flex size-(--space-11) items-center justify-center rounded-(--radius-md) text-(--color-text-primary) hover:bg-(--color-surface-elevated) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
               >
                 <X size={20} aria-hidden="true" />
               </button>
@@ -136,19 +127,16 @@ export function DashboardShell({
         </div>
       )}
 
-      {/* Notifications + theme live here on desktop, above every page's own
-          content — never duplicated in the sidebar itself. Hidden below
-          md since the mobile top bar above already carries both. */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="hidden shrink-0 items-center justify-end gap-(--space-2) border-b border-(--color-border-subtle) px-(--space-6) py-(--space-2) md:flex">
-          <CommandPalette />
-          <NotificationBell
-            notifications={notifications}
-            unreadCount={unreadNotificationCount}
-          />
-          <ThemeToggle />
-        </div>
-        <main className="flex-1 overflow-y-auto p-(--space-6)">{children}</main>
+        <Topbar
+          className="hidden md:flex"
+          freshness={freshness}
+          notifications={notifications}
+          unreadNotificationCount={unreadNotificationCount}
+        />
+        <main className="flex-1 overflow-y-auto p-(--space-6) md:px-(--space-12) md:py-(--space-8)">
+          {children}
+        </main>
       </div>
     </div>
   );

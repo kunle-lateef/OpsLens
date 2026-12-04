@@ -1,58 +1,48 @@
-'use client';
-
-import { signOut } from 'next-auth/react';
-import { LogOut } from '@/components/ui/icons';
-import { Button } from '@/components/ui/Button';
-import { Avatar } from '@/components/ui/Avatar';
+import { cn } from '@/lib/cn';
 
 type OrgSwitcherProps = {
   organizationName: string;
-  userName: string;
-  avatarUrl?: string | null;
+  roleName: string;
+  className?: string;
 };
 
-// Named OrgSwitcher to match architecture.md's directory layout, but there
-// is no actual switching yet — User.organizationId in the current schema is
-// a single FK, not a many-to-many membership, so one user belongs to
-// exactly one organization. This becomes a real switcher only if that
-// schema shape changes; confirm with the developer before building
-// multi-org membership rather than assuming it from this component's name.
-//
-// Pinned to the bottom of the sidebar as a distinct "account panel" —
-// avatar, org, user, sign-out, grounded in its own `--color-surface-elevated`
-// container — rather than plain text sharing the top row with utility icons
-// (notifications/theme moved out to SidebarHeader, which now owns the top).
-// See the developer-approved sidebar redesign preview for the before/after.
+// The workspace row at the top of the sidebar (Figma App/Sidebar "Org
+// switcher"). Named OrgSwitcher to match architecture.md's directory layout,
+// but there is nothing to switch to yet: User.organizationId is a single FK,
+// so one user belongs to exactly one organization. The Figma design draws a
+// chevron here; it's left out on purpose so the row doesn't promise a menu
+// that doesn't exist. Add it back only when multi-org membership is built.
 export function OrgSwitcher({
   organizationName,
-  userName,
-  avatarUrl,
+  roleName,
+  className,
 }: OrgSwitcherProps) {
+  const initial = organizationName.trim().charAt(0).toUpperCase() || 'O';
+
   return (
-    <div className="m-(--space-2) flex items-center gap-(--space-2) rounded-(--radius-md) bg-(--color-surface-elevated) p-(--space-2)">
-      <Avatar name={userName} avatarUrl={avatarUrl} size={32} />
+    <div
+      className={cn(
+        'flex items-center gap-(--space-2-5) px-(--space-2) py-(--space-1-5)',
+        className,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-(--space-7) shrink-0 items-center justify-center rounded-(--radius-sm) bg-(--color-brand-solid) text-white [font:var(--font-label-md)]"
+      >
+        {initial}
+      </span>
       <div className="flex min-w-0 flex-1 flex-col">
         <span
           title={organizationName}
-          className="truncate text-(--color-text-primary) [font:var(--font-label)]"
+          className="truncate text-(--color-text-primary) [font:var(--font-label-md)]"
         >
           {organizationName}
         </span>
-        <span
-          title={userName}
-          className="truncate text-(--color-text-tertiary) [font:var(--font-caption)]"
-        >
-          {userName}
+        <span className="truncate text-(--color-text-tertiary) [font:var(--font-caption)]">
+          {roleName}
         </span>
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="Sign out"
-        onClick={() => signOut({ callbackUrl: '/' })}
-      >
-        <LogOut size={16} aria-hidden="true" />
-      </Button>
     </div>
   );
 }

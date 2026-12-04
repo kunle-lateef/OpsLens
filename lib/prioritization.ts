@@ -72,7 +72,12 @@ export function calculatePriority(inputs: PriorityInputs): PriorityResult {
     businessImpact * urgency * confidence * customerImpact * operationalImpact;
   const score = Math.round(rawScore * 100);
 
-  const label = THRESHOLDS.find((t) => score >= t.min)!.label;
+  const label = priorityLabelForScore(score);
 
   return { score, label, algorithmVersion: PRIORITY_ALGORITHM_VERSION };
+}
+
+/** The label users see for a stored priority score. */
+export function priorityLabelForScore(score: number): PriorityLabel {
+  return THRESHOLDS.find((t) => score >= t.min)?.label ?? 'Low';
 }

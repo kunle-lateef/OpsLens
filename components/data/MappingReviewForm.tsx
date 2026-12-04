@@ -100,7 +100,7 @@ export function MappingReviewForm({
                   [mapping.id]: event.target.value,
                 }))
               }
-              className="h-(--space-10) rounded-(--radius-md) border border-(--color-border-strong) bg-(--color-surface-elevated) px-(--space-3) text-(--color-text-primary) [font:var(--font-body)] focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
+              className="h-(--space-10) rounded-(--radius-md) border border-(--color-border-control) bg-(--color-surface-elevated) px-(--space-3) text-(--color-text-primary) [font:var(--font-body)] focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
             >
               <option value={UNMAPPED}>Don&apos;t import this column</option>
               {TARGET_FIELDS.map((target) => (

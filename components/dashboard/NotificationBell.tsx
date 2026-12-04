@@ -7,7 +7,11 @@ import { Bell } from '@/components/ui/icons';
 import type { Notification } from '@prisma/client';
 import { Button } from '@/components/ui/Button';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
-import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/Popover';
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from '@/components/ui/Popover';
 import { markAllNotificationsRead } from '@/app/(dashboard)/notifications/actions';
 
 function timeAgo(date: Date): string {
@@ -51,6 +55,7 @@ export function NotificationBell({
         <Button
           variant="ghost"
           size="sm"
+          className="h-(--space-9) w-(--space-9) px-0"
           aria-label={
             unreadCount > 0
               ? `Notifications (${unreadCount} unread)`
@@ -58,11 +63,11 @@ export function NotificationBell({
           }
         >
           <span className="relative inline-flex">
-            <Bell size={16} aria-hidden="true" />
+            <Bell size={18} aria-hidden="true" />
             {unreadCount > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute -top-1 -right-1 h-2 w-2 rounded-(--radius-full) border border-(--color-surface-base) bg-(--color-critical)"
+                className="absolute -top-0.5 -right-0.5 size-(--space-2) rounded-(--radius-full) border border-(--color-surface-base) bg-(--color-critical)"
               />
             )}
           </span>
@@ -88,8 +93,8 @@ export function NotificationBell({
 
         {notifications.length === 0 ? (
           <p className="p-(--space-3) text-(--color-text-tertiary) [font:var(--font-body)]">
-            Nothing yet. OpsLens will notify you here when a new Critical
-            issue is detected or a recommendation is ready for review.
+            Nothing yet. OpsLens will notify you here when a new Critical issue
+            is detected or a recommendation is ready for review.
           </p>
         ) : (
           <ul className="flex max-h-80 flex-col overflow-y-auto">

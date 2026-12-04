@@ -105,22 +105,45 @@ function mockRecommendations() {
   };
 }
 
-function mockWeeklyReport() {
+// The weekly memo cites issues only by the refs its prompt lists ("I1 | …"),
+// so the fixture reads them from the prompt: it points at the first one
+// offered, and cites nothing when none are — the same rule a real answer
+// must meet to pass lib/reports.ts's resolveMemoRefs.
+function mockWeeklyReport(prompt: string) {
+  const ref = /^(I\d+) \|/m.exec(prompt)?.[1] ?? null;
   return {
-    biggestWins: [
-      'Order volume held steady week over week despite the delivery disruption.',
+    headline: 'Late deliveries rose and complaints followed',
+    summary:
+      'Delivery delays climbed for a second week, and most of them trace back to one supplier. Complaints about late orders rose alongside them. Order volume held steady.',
+    wentWrong: [
+      {
+        text: 'Delayed deliveries rose on the week before, most of them from one supplier.',
+        issueRef: ref,
+      },
     ],
-    biggestRisks: [
-      'Delivery delays and the complaints linked to them continued to climb for a second consecutive week.',
+    worthWatching: [
+      {
+        text: 'Complaints about late orders are climbing, but it is not yet clear they will keep rising.',
+        issueRef: null,
+      },
     ],
-    anomalies: [
-      'A cluster of delayed deliveries traces back to a single supplier rather than a broader fulfillment issue.',
+    wentWell: [
+      { text: 'Order volume held steady despite the delays.', issueRef: null },
     ],
-    predictedRisks: [
-      'If the current pattern continues, complaint volume could keep rising over the coming week.',
-    ],
-    recommendedPriorities: [
-      "Follow up with Supplier A on their delivery timeline before the backlog grows further.",
+    estimates: ref
+      ? [
+          {
+            text: 'If the supplier stays slow, late deliveries may keep rising next week.',
+            issueRef: ref,
+          },
+        ]
+      : [],
+    recommendations: [
+      {
+        title: 'Ask the supplier for a recovery date',
+        reason: 'Most of this week’s delays trace back to their shipments.',
+        issueRef: ref,
+      },
     ],
   };
 }
@@ -130,7 +153,10 @@ function mockWeeklyReport() {
  * lib/ai/schemas.ts for the schema each of these must satisfy, and the
  * lib/intelligence/*.ts files for which toolName each pipeline stage passes.
  */
-export function getMockStructuredOutput(toolName: string): unknown {
+export function getMockStructuredOutput(
+  toolName: string,
+  prompt = '',
+): unknown {
   switch (toolName) {
     case 'report_insights':
       return mockInsightDetection();
@@ -139,7 +165,7 @@ export function getMockStructuredOutput(toolName: string): unknown {
     case 'report_recommendations':
       return mockRecommendations();
     case 'report_weekly_summary':
-      return mockWeeklyReport();
+      return mockWeeklyReport(prompt);
     default:
       throw new Error(`No mock fixture registered for tool "${toolName}".`);
   }

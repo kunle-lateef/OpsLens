@@ -1,155 +1,270 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+
+import type { HealthScoreInputs } from '@/lib/health-score';
+import { cn } from '@/lib/cn';
 import {
-  calculateHealthScore,
-  type HealthScoreInputs,
-  type HealthScoreResult,
-} from '@/lib/health-score';
-import { Card } from '@/components/ui/Card';
+  ceilingNote,
+  clampCut,
+  CUT_STEP,
+  DEFAULT_CUT,
+  delayedShare,
+  fewerText,
+  outcomeRows,
+} from '@/lib/simulator';
 
-type ScenarioSimulatorProps = {
-  inputs: HealthScoreInputs;
-  observed: HealthScoreResult;
-};
+const KICKER =
+  'text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]';
+const PANEL =
+  'flex flex-col rounded-(--radius-lg) border border-(--color-border-subtle) px-(--space-5) py-(--space-4)';
+const NUM =
+  'w-(--space-16) shrink-0 pl-(--space-3) text-right tabular-nums md:w-(--space-24)';
+const TICKS = [0, 25, 50, 75, 100];
 
-// Foundation-only Scenario Simulator (AGENTS.md's Should-Have scope, master
-// spec's Scenario Simulator section). Every section is labeled so the three
-// kinds of information are never visually ambiguous: Observed (queried,
-// factual), Assumptions (the one thing the user is choosing to vary), and
-// Estimated outcome (calculateHealthScore run again on the adjusted input —
-// not a separate, unverifiable prediction model).
+/**
+ * The Scenario Simulator's main column (Figma 95:393): what was observed,
+ * the one assumption the user changes, and the estimated outcome — the
+ * health formula run again on the changed input, shown for several cuts so
+ * the user sees the shape, not just one number. Foundation only: one
+ * lever (AGENTS.md's Should-Have scope).
+ */
 export function ScenarioSimulator({
   inputs,
-  observed,
-}: ScenarioSimulatorProps) {
-  const [reductionPercent, setReductionPercent] = useState(25);
+  observedHealth,
+  formulaVersion,
+}: {
+  inputs: HealthScoreInputs;
+  observedHealth: number | null;
+  formulaVersion: number;
+}) {
+  const [cut, setCut] = useState(DEFAULT_CUT);
+  const { totalDeliveries, delayedDeliveries } = inputs.delivery;
 
-  const hasDeliveryData = inputs.delivery.totalDeliveries > 0;
-
-  const estimated = useMemo(() => {
-    if (!hasDeliveryData) return null;
-    const adjustedDelayed = Math.round(
-      inputs.delivery.delayedDeliveries * (1 - reductionPercent / 100),
-    );
-    return calculateHealthScore({
-      ...inputs,
-      delivery: {
-        totalDeliveries: inputs.delivery.totalDeliveries,
-        delayedDeliveries: adjustedDelayed,
-      },
-    });
-  }, [inputs, reductionPercent, hasDeliveryData]);
-
-  if (!hasDeliveryData) {
-    return (
-      <Card>
-        <p className="text-(--color-text-secondary) [font:var(--font-body)]">
-          Not enough delivery data in the last 30 days to simulate this scenario
-          honestly. Import delivery records to unlock this lever.
-        </p>
-      </Card>
-    );
-  }
+  const rows = useMemo(() => outcomeRows(inputs, cut), [inputs, cut]);
+  const note = useMemo(() => ceilingNote(inputs), [inputs]);
 
   return (
-    <div className="flex flex-col gap-(--space-4)">
-      <Card className="flex flex-col gap-(--space-2)">
-        <span className="text-(--color-text-tertiary) uppercase [font:var(--font-overline-semi-bold)]">
-          Observed
-        </span>
-        <h2 className="[font:var(--font-h3)]">
-          Delivery performance (last 30 days)
+    <div className="flex flex-col gap-(--space-7)">
+      <header className="flex flex-col gap-(--space-2)">
+        <p className={KICKER}>Estimate · not a forecast</p>
+        <h1 className="text-(--color-text-primary) [font:var(--font-h1)]">
+          What if fewer deliveries were late?
+        </h1>
+      </header>
+
+      <section
+        aria-labelledby="sim-observed"
+        className={cn(PANEL, 'gap-(--space-2)')}
+      >
+        <h2 id="sim-observed" className={KICKER}>
+          Observed · last 30 days
         </h2>
-        <p className="text-(--color-text-secondary) [font:var(--font-body)]">
-          {inputs.delivery.delayedDeliveries} of{' '}
-          {inputs.delivery.totalDeliveries} deliveries were delayed.
-        </p>
-        <p className="[font:var(--font-body)]">
-          Current Operational Health Score:{' '}
-          <span className="[font:var(--font-body-emphasis)]">
-            {observed.overall ?? 'Insufficient data'}
+        <p className="flex flex-wrap items-baseline gap-x-(--space-2)">
+          <span className="text-(--color-text-primary) tabular-nums [font:var(--font-h2)]">
+            {delayedDeliveries.toLocaleString('en-GB')} of{' '}
+            {totalDeliveries.toLocaleString('en-GB')}
+          </span>
+          <span className="text-(--color-text-secondary) [font:var(--font-body)]">
+            deliveries were delayed ({delayedShare(inputs)}%)
+            {observedHealth !== null && ` · health ${observedHealth}`}
           </span>
         </p>
-      </Card>
+      </section>
 
-      <Card className="flex flex-col gap-(--space-3)">
-        <span className="text-(--color-text-tertiary) uppercase [font:var(--font-overline-semi-bold)]">
-          Assumption
-        </span>
-        <label htmlFor="reduction" className="[font:var(--font-body)]">
-          If delayed deliveries were reduced by{' '}
-          <span className="[font:var(--font-body-emphasis)]">
-            {reductionPercent}%
-          </span>{' '}
-          — holding delivery volume and every other factor constant —
+      <section
+        aria-labelledby="sim-assumption"
+        className={cn(PANEL, 'gap-(--space-3)')}
+      >
+        <div className="flex items-center gap-(--space-2)">
+          <h2 id="sim-assumption" className={KICKER}>
+            Assumption · the one thing you change
+          </h2>
+          <span className="flex-1" />
+          <span
+            aria-hidden="true"
+            className="text-(--color-text-primary) tabular-nums [font:var(--font-h2)]"
+          >
+            {cut === 0 ? '0%' : `−${cut}%`}
+          </span>
+        </div>
+        <label
+          htmlFor="sim-cut"
+          className="text-(--color-text-primary) [font:var(--font-body)]"
+        >
+          If delayed deliveries fell by {cut}% —{' '}
+          {fewerText(delayedDeliveries, cut)} — with volume and everything else
+          unchanged.
         </label>
-        <div className="flex flex-col gap-(--space-1)">
-          <div className="relative pt-(--space-6)">
-            <span
-              aria-hidden="true"
-              className="absolute top-0 -translate-x-1/2 rounded-(--radius-sm) border border-(--color-border-strong) bg-(--color-surface-base) px-(--space-1-5) py-(--space-0-5) tabular-nums text-(--color-text-primary) [font:var(--font-caption)]"
-              style={{ left: `${reductionPercent}%` }}
-            >
-              {reductionPercent}%
-            </span>
-            <input
-              id="reduction"
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={reductionPercent}
-              onChange={(event) =>
-                setReductionPercent(Number(event.target.value))
-              }
-              className="range-slider w-full focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
-              style={{
-                background: `linear-gradient(to right, var(--color-brand-solid) ${reductionPercent}%, var(--color-border-subtle) ${reductionPercent}%)`,
-              }}
-            />
-          </div>
+        <div className="flex flex-col gap-(--space-2)">
+          <input
+            id="sim-cut"
+            type="range"
+            min={0}
+            max={100}
+            step={CUT_STEP}
+            value={cut}
+            aria-valuetext={`Cut delays by ${cut}%`}
+            onChange={(event) => setCut(clampCut(Number(event.target.value)))}
+            className="range-slider w-full focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--color-surface-base)"
+            style={{
+              background: `linear-gradient(to right, var(--color-brand-solid) ${cut}%, var(--color-border-subtle) ${cut}%)`,
+            }}
+          />
           <div
             aria-hidden="true"
-            className="flex justify-between px-(--space-0-5)"
+            className="flex [font:var(--font-mono-caption)]"
           >
-            {Array.from({ length: 11 }).map((_, i) => (
+            {TICKS.map((tick, index) => (
               <span
-                key={i}
-                className="h-(--space-1) w-px bg-(--color-border-subtle)"
-              />
+                key={tick}
+                className={cn(
+                  'flex-1',
+                  index === 0
+                    ? 'text-left'
+                    : index === TICKS.length - 1
+                      ? 'text-right'
+                      : 'text-center',
+                  tick === cut
+                    ? 'text-(--color-text-primary)'
+                    : 'text-(--color-text-tertiary)',
+                )}
+              >
+                {tick}%
+              </span>
             ))}
           </div>
+          <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">
+            Steps of {CUT_STEP}% · use the arrow keys to adjust
+          </p>
         </div>
-        <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">
-          This is the only variable this foundation models. It does not account
-          for knock-on effects on inventory, customer, or financial components,
-          or for whether a {reductionPercent}% reduction is realistically
-          achievable.
-        </p>
-      </Card>
+      </section>
 
-      <Card
-        className="flex flex-col gap-(--space-2)"
-        style={{ borderColor: 'var(--color-brand-accent)' }}
+      <section
+        aria-labelledby="sim-outcome"
+        className="flex flex-col gap-(--space-3)"
       >
-        <span className="text-(--color-brand-accent) uppercase [font:var(--font-overline-semi-bold)]">
-          Estimated outcome
-        </span>
-        <p className="[font:var(--font-body)]">
-          Projected Operational Health Score:{' '}
-          <span className="[font:var(--font-body-emphasis)]">
-            {estimated?.overall ?? 'Insufficient data'}
+        <div className="flex flex-wrap items-baseline gap-x-(--space-2)">
+          <h2
+            id="sim-outcome"
+            className="text-(--color-brand-accent) uppercase [font:var(--font-mono-caption)]"
+          >
+            Estimated outcome
+          </h2>
+          <span className="text-(--color-text-tertiary) [font:var(--font-caption)]">
+            Health formula v{formulaVersion} · no AI model involved
           </span>
-          {observed.overall != null && estimated?.overall != null && (
-            <span className="text-(--color-text-secondary)">
-              {' '}
-              ({estimated.overall >= observed.overall ? '+' : ''}
-              {estimated.overall - observed.overall} vs. observed)
-            </span>
-          )}
+        </div>
+        <p className="text-(--color-text-secondary) [font:var(--font-body)]">
+          How health changes as delays fall. Your choice is highlighted.
         </p>
-      </Card>
+        <table className="w-full border-collapse">
+          <caption className="sr-only">
+            Delayed deliveries, delivery score and health for each cut
+          </caption>
+          <thead>
+            <tr className="text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]">
+              <th
+                scope="col"
+                className="pb-(--space-2) text-left font-[inherit]"
+              >
+                Cut delays by
+              </th>
+              <th
+                scope="col"
+                className={cn(NUM, 'pb-(--space-2) font-[inherit]')}
+              >
+                Delayed
+              </th>
+              <th
+                scope="col"
+                className={cn(NUM, 'pb-(--space-2) font-[inherit]')}
+              >
+                Delivery
+              </th>
+              <th
+                scope="col"
+                className={cn(NUM, 'pb-(--space-2) font-[inherit]')}
+              >
+                Health
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const chosen = row.cut === cut;
+              return (
+                <tr
+                  key={row.cut}
+                  aria-current={chosen ? 'true' : undefined}
+                  className={cn(
+                    'h-(--space-10) border-t border-(--color-border-subtle)',
+                    chosen && 'bg-(--color-brand-tint-subtle)',
+                  )}
+                >
+                  <th
+                    scope="row"
+                    className={cn(
+                      'text-left text-(--color-text-primary)',
+                      chosen
+                        ? 'pl-(--space-2) [font:var(--font-body-emphasis)]'
+                        : '[font:var(--font-body)]',
+                    )}
+                  >
+                    {row.cut}%{row.cut === 0 && ' (now)'}
+                    {chosen && <span className="sr-only"> (your choice)</span>}
+                  </th>
+                  <td
+                    className={cn(
+                      NUM,
+                      'text-(--color-text-secondary) [font:var(--font-mono-label)]',
+                    )}
+                  >
+                    {row.delayed.toLocaleString('en-GB')}
+                  </td>
+                  <td
+                    className={cn(
+                      NUM,
+                      'text-(--color-text-secondary) [font:var(--font-mono-label)]',
+                    )}
+                  >
+                    {row.delivery}
+                  </td>
+                  <td
+                    className={cn(
+                      NUM,
+                      'text-(--color-text-primary) [font:var(--font-mono-label)]',
+                      chosen && 'pr-(--space-2)',
+                    )}
+                  >
+                    {/* Bold on a child: the [font:] shorthand on the cell
+                        would override a weight set beside it. */}
+                    <span className="font-bold">{row.health}</span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {note && (
+          <p className="text-(--color-text-secondary) [font:var(--font-caption)]">
+            {note}
+          </p>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="sim-excluded"
+        className="flex flex-col gap-(--space-1)"
+      >
+        <h2 id="sim-excluded" className={KICKER}>
+          Not included
+        </h2>
+        <p className="text-(--color-text-secondary) [font:var(--font-body)]">
+          Knock-on effects on stock, complaints or cash, and whether a {cut}%
+          cut is achievable.
+        </p>
+      </section>
     </div>
   );
 }

@@ -47,7 +47,14 @@ export async function signUp(
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
-      return err('EMAIL_TAKEN', 'An account with that email already exists.');
+      // Deliberately vague, and the same code as any other sign-up failure, so
+      // the response doesn't state outright that an email has an account.
+      // Full protection needs an email-verification step (every sign-up
+      // answers "check your email"), which this flow doesn't have yet.
+      return err(
+        'SIGNUP_FAILED',
+        "We couldn't create a workspace with those details. If you already use OpsLens, sign in or reset your password.",
+      );
     }
     logger.error('signup.failed', { error: String(error) });
     return err(

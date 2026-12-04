@@ -36,3 +36,58 @@ describe('StatusStepper', () => {
     expect(list).toHaveTextContent('Resolved');
   });
 });
+
+describe('StatusStepper detailed', () => {
+  const steps = [
+    {
+      status: 'Detected',
+      label: 'Detected',
+      shortLabel: 'Detected',
+      state: 'done',
+      detail: 'Mon 23 Nov · OpsLens',
+    },
+    {
+      status: 'Reviewed',
+      label: 'Reviewed',
+      shortLabel: 'Reviewed',
+      state: 'skipped',
+      detail: null,
+    },
+    {
+      status: 'Acknowledged',
+      label: 'Acknowledged',
+      shortLabel: 'Ackn’d',
+      state: 'done',
+      detail: 'Mon 23 Nov · Funmi',
+    },
+    {
+      status: 'InProgress',
+      label: 'In progress',
+      shortLabel: 'In progress',
+      state: 'current',
+      detail: 'today, 11:42 · Tunde',
+    },
+    {
+      status: 'Resolved',
+      label: 'Resolved',
+      shortLabel: 'Resolved',
+      state: 'upcoming',
+      detail: null,
+    },
+  ] as const;
+
+  it('says who moved each step and marks only the current one', () => {
+    render(<StatusStepper status="InProgress" steps={[...steps]} />);
+    const items = screen.getAllByRole('listitem');
+    expect(items[3]).toHaveAttribute('aria-current', 'step');
+    expect(items[0]).not.toHaveAttribute('aria-current');
+    expect(items[3]).toHaveTextContent('today, 11:42 · Tunde');
+  });
+
+  it('never presents a skipped step as done', () => {
+    render(<StatusStepper status="InProgress" steps={[...steps]} />);
+    const reviewed = screen.getAllByRole('listitem')[1];
+    expect(reviewed).toHaveTextContent('skipped');
+    expect(reviewed).not.toHaveTextContent(', done');
+  });
+});

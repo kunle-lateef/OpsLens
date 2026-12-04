@@ -23,7 +23,7 @@ export function TooltipContent({
       <TooltipPrimitive.Content
         sideOffset={sideOffset}
         className={cn(
-          'z-30 rounded-(--radius-sm) border border-(--color-border-strong) bg-(--color-surface-base) px-(--space-2) py-(--space-1) text-(--color-text-primary) opacity-0 [font:var(--font-caption)] shadow-lg transition-opacity duration-150 ease-out data-[state=delayed-open]:opacity-100 motion-reduce:transition-none motion-reduce:data-[state=delayed-open]:opacity-100',
+          'z-50 rounded-(--radius-sm) border border-(--color-border-strong) bg-(--color-surface-base) px-(--space-2) py-(--space-1) text-(--color-text-primary) opacity-0 shadow-lg transition-opacity duration-150 ease-out [font:var(--font-caption)] data-[state=delayed-open]:opacity-100 motion-reduce:transition-none motion-reduce:data-[state=delayed-open]:opacity-100',
           className,
         )}
         {...props}

@@ -46,7 +46,7 @@ app/
 components/
 ├── ui/                          primitives (Button, Input, Card, SeverityBadge, ConfidenceTag, etc.)
 ├── issues/                      EvidencePanel, CausalChain, StatusStepper — Issue Detail-specific
-├── overview/                    MorningBrief, HealthScoreDisplay
+├── overview/                    Morning Brief sections (KeyFigures, BriefRecommendation, RankedIssues, HealthPanel)
 ├── departments/                 department-scoped views
 ├── dashboard/                   shared dashboard chrome — nav, org switcher
 └── shared/                      shared across the app (EmptyState, PageHeader)

@@ -45,8 +45,10 @@ export async function generateStructuredOutput(options: {
   maxTokens?: number;
 }): Promise<unknown> {
   if (isAiMockModeEnabled()) {
-    logger.warn('ai.mock_mode.structured_output', { toolName: options.toolName });
-    return getMockStructuredOutput(options.toolName);
+    logger.warn('ai.mock_mode.structured_output', {
+      toolName: options.toolName,
+    });
+    return getMockStructuredOutput(options.toolName, options.prompt);
   }
 
   const response = await anthropic.messages.create({
