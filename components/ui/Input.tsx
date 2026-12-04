@@ -45,7 +45,7 @@ export function Input({
         aria-invalid={Boolean(error)}
         aria-describedby={errorId ?? hintId}
         className={cn(
-          'h-(--space-10) rounded-(--radius-md) border border-(--color-border-strong) bg-(--color-surface-elevated) px-(--space-3) text-(--color-text-primary) [font:var(--font-body)]',
+          'h-(--space-10) rounded-(--radius-md) border border-(--color-border-control) bg-(--color-surface-elevated) px-(--space-3) text-(--color-text-primary) [font:var(--font-body)]',
           'focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none',
           error && 'border-(--color-critical)',
           className,

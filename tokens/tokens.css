@@ -33,9 +33,11 @@
   --color-dark-surface-elevated: #232838ff;
   --color-dark-text-primary: #f5f6faff;
   --color-dark-text-secondary: #b4b9ccff;
-  --color-dark-text-tertiary-metadata: #818798ff;
+  --color-dark-text-tertiary-metadata: #8a90a1ff;
   --color-dark-border-subtle: #2a2f42ff;
   --color-dark-border-strong-interactive: #3d4359ff;
+  --color-dark-border-control: #70768bff;
+  --color-dark-border-selected: #5b8cffff;
   --color-dark-overlay-scrim: #0a0c1499;
   --color-dark-link-inline-reference: #5b8cffff;
   --color-light-focus-ring: #5b8cffff;
@@ -51,7 +53,7 @@
   --color-light-status-critical: #b23b33ff;
   --color-light-status-high: #a96319ff;
   --color-light-status-medium: #897614ff;
-  --color-light-status-success-improving: #308552ff;
+  --color-light-status-success-improving: #2b7a4bff;
   --color-light-status-neutral-informational: #6b7590ff;
   --color-light-categorical-delivery: #0f766eff;
   --color-light-categorical-inventory: #6d28d9ff;
@@ -69,6 +71,8 @@
   --color-light-text-tertiary-metadata: #6b7280ff;
   --color-light-border-subtle: #dde1ecff;
   --color-light-border-strong-interactive: #c4c9d9ff;
+  --color-light-border-control: #868c9fff;
+  --color-light-border-selected: #3d63d9ff;
   --color-light-overlay-scrim: #0a0c1466;
   --color-light-link-inline-reference: #5b8cffff;
 
@@ -1647,6 +1651,8 @@
   --color-text-tertiary: var(--color-dark-text-tertiary-metadata);
   --color-border-subtle: var(--color-dark-border-subtle);
   --color-border-strong: var(--color-dark-border-strong-interactive);
+  --color-border-control: var(--color-dark-border-control);
+  --color-border-selected: var(--color-dark-border-selected);
   --color-focus-ring: var(--color-dark-focus-ring);
   --color-overlay: var(--color-dark-overlay-scrim);
   --color-disabled: var(--color-dark-disabled);
@@ -1692,6 +1698,7 @@
   /* fixed values independent of the raw per-breakpoint tokens above,   */
   /* see build-tokens.js's comment on SEMANTIC_TYPE_SCALE for why.      */
   --font-family-base: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-family-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-display-lg: 700 60px/72px var(--font-family-base);
   --font-display: 700 40px/48px var(--font-family-base);
   --font-h1: 700 28px/36px var(--font-family-base);
@@ -1700,7 +1707,10 @@
   --font-body: 400 14px/20px var(--font-family-base);
   --font-body-emphasis: 600 14px/20px var(--font-family-base);
   --font-label: 500 12px/16px var(--font-family-base);
-  --font-caption: 400 11px/14px var(--font-family-base);
+  --font-label-md: 500 13px/18px var(--font-family-base);
+  --font-caption: 400 12px/16px var(--font-family-base);
+  --font-mono-caption: 500 12px/1.4 var(--font-family-mono);
+  --font-mono-label: 500 13px/1.4 var(--font-family-mono);
 
   /* Semantic gradients (see .agents/rules/design-system.md's Button section) — */
   /* built only from --color-brand-* tokens already defined above, never a new hue. */
@@ -1731,6 +1741,8 @@
   --color-text-tertiary: var(--color-light-text-tertiary-metadata);
   --color-border-subtle: var(--color-light-border-subtle);
   --color-border-strong: var(--color-light-border-strong-interactive);
+  --color-border-control: var(--color-light-border-control);
+  --color-border-selected: var(--color-light-border-selected);
   --color-focus-ring: var(--color-light-focus-ring);
   --color-overlay: var(--color-light-overlay-scrim);
   --color-disabled: var(--color-light-disabled);

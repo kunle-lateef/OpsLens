@@ -77,11 +77,11 @@ export function CommandPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hidden items-center gap-(--space-2) rounded-(--radius-md) border border-(--color-border-subtle) bg-(--color-surface-elevated) px-(--space-3) py-(--space-1-5) text-(--color-text-tertiary) [font:var(--font-caption)] hover:border-(--color-border-strong) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none md:flex"
+        className="hidden h-(--space-9) w-(--space-60) items-center gap-(--space-2) rounded-(--radius-md) border border-(--color-border-control) pr-(--space-2) pl-(--space-3) text-(--color-text-tertiary) [font:var(--font-label-md)] hover:text-(--color-text-secondary) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none md:flex"
       >
-        <Search size={13} aria-hidden="true" />
+        <Search size={16} aria-hidden="true" />
         Search
-        <kbd className="ml-(--space-2) rounded-(--radius-sm) border border-(--color-border-subtle) bg-(--color-surface-base) px-(--space-1) text-(--color-text-tertiary)">
+        <kbd className="ml-auto text-(--color-text-tertiary) [font:var(--font-mono-caption)]">
           ⌘K
         </kbd>
       </button>
@@ -111,7 +111,7 @@ export function CommandPalette() {
 
           <Command.Group
             heading="Pages"
-            className="px-(--space-2) py-(--space-1) text-(--color-text-tertiary) [&_[cmdk-group-heading]]:mb-(--space-1) [&_[cmdk-group-heading]]:[font:var(--font-overline-semi-bold)] [&_[cmdk-group-heading]]:uppercase"
+            className="px-(--space-2) py-(--space-1) text-(--color-text-tertiary) [&_[cmdk-group-heading]]:mb-(--space-1) [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:[font:var(--font-overline-semi-bold)]"
           >
             {PAGES.map(({ label, href, icon: Icon }) => (
               <Command.Item
@@ -132,7 +132,7 @@ export function CommandPalette() {
           {issues && issues.length > 0 && (
             <Command.Group
               heading="Issues"
-              className="mt-(--space-2) px-(--space-2) py-(--space-1) text-(--color-text-tertiary) [&_[cmdk-group-heading]]:mb-(--space-1) [&_[cmdk-group-heading]]:[font:var(--font-overline-semi-bold)] [&_[cmdk-group-heading]]:uppercase"
+              className="mt-(--space-2) px-(--space-2) py-(--space-1) text-(--color-text-tertiary) [&_[cmdk-group-heading]]:mb-(--space-1) [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:[font:var(--font-overline-semi-bold)]"
             >
               {issues.map((issue) => (
                 <Command.Item

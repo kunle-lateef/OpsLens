@@ -1,29 +1,27 @@
 import { Skeleton } from '@/components/ui/Skeleton';
 
-// Shown while IssuesPage's server-side query is in flight — mirrors the
-// real IssuesTable's row shape so the layout doesn't shift once data loads.
+// Shown while IssuesPage's server query is in flight. Mirrors the split
+// view (toolbar, list, preview pane) so nothing shifts once data loads.
 export default function IssuesLoading() {
   return (
-    <div className="flex max-w-5xl flex-col gap-(--space-6)">
-      <Skeleton className="h-7 w-24" />
-
-      <div className="flex flex-wrap items-end gap-(--space-4)">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-8 w-48" />
+    <div className="-m-(--space-6) flex flex-col md:-mx-(--space-12) md:-my-(--space-8) lg:h-[calc(100%+var(--space-16))]">
+      <div className="flex flex-col gap-(--space-3) border-b border-(--color-border-subtle) px-(--space-6) py-(--space-4)">
+        <Skeleton className="h-(--space-5) w-(--space-40)" />
+        <Skeleton className="h-(--space-8) w-3/5" />
       </div>
-
-      <div className="overflow-hidden rounded-(--radius-lg) border border-(--color-border-subtle)">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-(--space-4) border-b border-(--color-border-subtle) px-(--space-3) py-(--space-3) last:border-b-0"
-          >
-            <Skeleton className="h-4 flex-1" />
-            <Skeleton className="h-5 w-16 rounded-(--radius-full)" />
-            <Skeleton className="h-5 w-28 rounded-(--radius-full)" />
-            <Skeleton className="h-4 w-16" />
-          </div>
-        ))}
+      <div className="flex min-h-0 flex-1">
+        <div className="flex w-full flex-col gap-(--space-2) p-(--space-5) lg:w-(--space-96) lg:border-r lg:border-(--color-border-subtle)">
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <Skeleton key={row} className="h-(--space-14) w-full" />
+          ))}
+        </div>
+        <div className="hidden flex-1 flex-col gap-(--space-4) px-(--space-10) pt-(--space-7) lg:flex">
+          <Skeleton className="h-(--space-5) w-(--space-48)" />
+          <Skeleton className="h-(--space-9) w-3/4" />
+          <Skeleton className="h-(--space-16) w-full rounded-(--radius-lg)" />
+          <Skeleton className="h-(--space-24) w-full" />
+          <Skeleton className="h-(--space-40) w-full" />
+        </div>
       </div>
     </div>
   );

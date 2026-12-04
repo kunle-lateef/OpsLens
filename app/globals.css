@@ -58,15 +58,15 @@ html {
 .range-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: var(--spacing-1);
+  height: var(--spacing-1-5);
   border-radius: var(--radius-full);
   outline: none;
 }
 .range-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: var(--spacing-4);
-  height: var(--spacing-4);
+  width: var(--spacing-6);
+  height: var(--spacing-6);
   border-radius: var(--radius-full);
   background: var(--color-surface-elevated);
   border: 3px solid var(--color-brand-solid);
@@ -74,8 +74,8 @@ html {
   cursor: pointer;
 }
 .range-slider::-moz-range-thumb {
-  width: var(--spacing-4);
-  height: var(--spacing-4);
+  width: var(--spacing-6);
+  height: var(--spacing-6);
   border-radius: var(--radius-full);
   background: var(--color-surface-elevated);
   border: 3px solid var(--color-brand-solid);

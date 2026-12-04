@@ -372,7 +372,7 @@ export function AssistantChat({
           onChange={(event) => setInput(event.target.value)}
           placeholder="Ask about your operations..."
           disabled={isSending}
-          className="h-(--space-10) flex-1 rounded-(--radius-md) border border-(--color-border-strong) bg-(--color-surface-elevated) px-(--space-3) text-(--color-text-primary) [font:var(--font-body)] focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
+          className="h-(--space-10) flex-1 rounded-(--radius-md) border border-(--color-border-control) bg-(--color-surface-elevated) px-(--space-3) text-(--color-text-primary) [font:var(--font-body)] focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
         />
         <Button type="submit" disabled={isSending || !input.trim()}>
           Ask

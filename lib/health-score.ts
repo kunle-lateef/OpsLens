@@ -253,13 +253,29 @@ async function recordDailySnapshot(
 export const TREND_WINDOW_DAYS = 14;
 
 /**
- * Recent daily scores for the trend sparkline, oldest first. Only non-null
- * values — an insufficient-data day breaks the line rather than being
- * plotted as 0, which would misread as a real score crash.
+ * Plain-language description of each part of the formula above, shown under
+ * "How the score works" on the Morning Brief. Lives beside the formula so a
+ * change to one is reviewed with the other; update both and bump
+ * HEALTH_SCORE_ALGORITHM_VERSION together.
  */
-export async function getHealthScoreTrend(
+export const HEALTH_COMPONENT_METHOD: Record<HealthComponentKey, string> = {
+  delivery: 'Share of deliveries not flagged as delayed.',
+  inventory: '100, minus 10 for each low-stock event.',
+  customer: 'Share of orders without a complaint.',
+  financial: 'Share of invoiced value that isn’t overdue.',
+  incident: '100, minus 5 for each High or Critical event.',
+};
+
+/**
+ * Recent daily scores, oldest first, with their dates — so the page can say
+ * "since yesterday" only when the previous point really is from yesterday
+ * (see lib/brief-format.ts's describeHealthChange). Only non-null values:
+ * an insufficient-data day breaks the line rather than being plotted as 0,
+ * which would misread as a real score crash.
+ */
+export async function getHealthScoreHistory(
   organizationId: string,
-): Promise<number[]> {
+): Promise<{ overall: number; capturedAt: Date }[]> {
   const since = new Date(Date.now() - TREND_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   const snapshots = await db.healthScoreSnapshot.findMany({
     where: {
@@ -268,7 +284,10 @@ export async function getHealthScoreTrend(
       overall: { not: null },
     },
     orderBy: { capturedAt: 'asc' },
-    select: { overall: true },
+    select: { overall: true, capturedAt: true },
   });
-  return snapshots.map((s) => s.overall as number);
+  return snapshots.map((s) => ({
+    overall: s.overall as number,
+    capturedAt: s.capturedAt,
+  }));
 }

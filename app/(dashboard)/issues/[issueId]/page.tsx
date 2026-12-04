@@ -1,24 +1,84 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { MessageSquare } from '@/components/ui/icons';
-import { getSession } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { track } from '@/lib/analytics';
-import { humanizeAuditLogEntry } from '@/lib/audit-log-labels';
-import { Card } from '@/components/ui/Card';
-import { SeverityBadge } from '@/components/ui/SeverityBadge';
-import { ConfidenceTag } from '@/components/ui/ConfidenceTag';
-import { StatusStepper } from '@/components/issues/StatusStepper';
-import { EvidencePanel } from '@/components/issues/EvidencePanel';
-import { CausalChain } from '@/components/issues/CausalChain';
-import { IssueStatusControls } from '@/components/issues/IssueStatusControls';
-import { RecommendationCard } from '@/components/issues/RecommendationCard';
+import type { IssueStatus } from '@prisma/client';
 
-// Issue Detail — the moment a user's trust in OpsLens is made or broken.
-// Structure follows design-system.md's Issue Detail Layout exactly:
-// Summary -> Evidence -> Root Cause -> Recommendation -> Human Decision
-// Controls -> Activity History. Every section visually distinguishes
-// confirmed data from AI-inferred content from an open human decision.
+import { ArrowLeft, ArrowRight } from '@/components/ui/icons';
+import { buttonVariants } from '@/components/ui/Button';
+import { ConfidenceTag } from '@/components/ui/ConfidenceTag';
+import { SeverityBadge } from '@/components/ui/SeverityBadge';
+import { CausalChain } from '@/components/issues/CausalChain';
+import { EvidencePanel } from '@/components/issues/EvidencePanel';
+import { IssueStatusControls } from '@/components/issues/IssueStatusControls';
+import { KeyFacts, type KeyFact } from '@/components/issues/KeyFacts';
+import { PriorityFacts } from '@/components/issues/PriorityFacts';
+import { RecommendationCard } from '@/components/issues/RecommendationCard';
+import { StatusStepper } from '@/components/issues/StatusStepper';
+import { track } from '@/lib/analytics';
+import { getSession } from '@/lib/auth';
+import { formatMoney, formatWhen } from '@/lib/brief-format';
+import { cn } from '@/lib/cn';
+import { db } from '@/lib/db';
+import {
+  buildStatusSteps,
+  describeActivity,
+  formatOpenFor,
+  issuePosition,
+  type StatusEvent,
+} from '@/lib/issue-detail';
+import {
+  FEED_ISSUE_SELECT,
+  ISSUE_STATUS_LABEL,
+  departmentForInsightType,
+  isClosed,
+  sortIssues,
+  toFeedIssue,
+} from '@/lib/issues-feed';
+
+const ISSUE_STATUSES: IssueStatus[] = [
+  'Detected',
+  'Reviewed',
+  'Acknowledged',
+  'InProgress',
+  'Resolved',
+  'Dismissed',
+];
+
+const CONFIDENCE_LABEL = {
+  High: 'High',
+  Medium: 'Medium',
+  Low: 'Low',
+  InsufficientEvidence: 'Not enough evidence',
+} as const;
+
+const DECISION_LABEL: Record<string, string> = {
+  Accepted: 'Accepted',
+  Rejected: 'Rejected',
+  Modified: 'Modified',
+  Dismissed: 'Dismissed',
+  Completed: 'Completed',
+};
+
+function capitalise(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function firstName(name: string) {
+  return name.split(' ')[0] ?? name;
+}
+
+function statusOf(value: unknown): IssueStatus | null {
+  const status = (value as Record<string, unknown> | null)?.status;
+  return ISSUE_STATUSES.includes(status as IssueStatus)
+    ? (status as IssueStatus)
+    : null;
+}
+
+// Issue Detail (Figma "Issue Detail — Desktop", 68:407; mobile 215:419):
+// the moment a user's trust in OpsLens is made or broken. The document
+// runs header → summary → evidence → likely cause → decision → activity,
+// keeping what the data shows, what OpsLens inferred, and what a person
+// decided visibly apart. The priority rail sits beside it from xl up and
+// drops below the decision on narrower screens.
 export default async function IssueDetailPage({
   params,
 }: {
@@ -26,177 +86,468 @@ export default async function IssueDetailPage({
 }) {
   const { issueId } = await params;
   const session = await getSession();
+  const { organizationId } = session!.user;
 
-  const issue = await db.issue.findUnique({
-    where: { id: issueId },
+  // Scoped by organization in the query itself, never by the route param.
+  const issue = await db.issue.findFirst({
+    where: { id: issueId, organizationId },
     include: {
-      insight: { include: { evidence: true } },
-      recommendations: { orderBy: { createdAt: 'asc' } },
-      assignee: true,
+      insight: {
+        include: {
+          evidence: {
+            orderBy: { relevanceScore: { sort: 'desc', nulls: 'last' } },
+          },
+        },
+      },
+      recommendations: { orderBy: { createdAt: 'desc' } },
+      assignee: { select: { name: true } },
     },
   });
+  if (!issue) notFound();
 
-  if (!issue || issue.organizationId !== session!.user.organizationId) {
-    notFound();
-  }
+  const recommendationIds = issue.recommendations.map((r) => r.id);
+  const [auditLog, openIssues, organization] = await Promise.all([
+    db.auditLog.findMany({
+      where: {
+        organizationId,
+        OR: [
+          { entityType: 'Issue', entityId: issue.id },
+          {
+            entityType: 'Recommendation',
+            entityId: { in: recommendationIds },
+          },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      include: { user: { select: { name: true } } },
+    }),
+    db.issue.findMany({
+      where: { organizationId, status: { notIn: ['Resolved', 'Dismissed'] } },
+      select: FEED_ISSUE_SELECT,
+    }),
+    db.organization.findUnique({
+      where: { id: organizationId },
+      select: { timezone: true },
+    }),
+  ]);
 
-  const auditLog = await db.auditLog.findMany({
-    where: {
-      organizationId: issue.organizationId,
-      entityType: { in: ['Issue', 'Recommendation'] },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 20,
+  track('issue_opened', { organizationId, issueId: issue.id });
+
+  const timeZone = organization?.timezone ?? 'UTC';
+  const now = new Date();
+  const closed = isClosed(issue.status);
+  const department = departmentForInsightType(issue.insight.type);
+  const actorName = (entry: (typeof auditLog)[number]) =>
+    entry.userId === null ? 'OpsLens' : (entry.user?.name ?? 'A teammate');
+
+  // Same ranking as the Issues list, so "2 of 7" matches what's there.
+  const position = closed
+    ? null
+    : issuePosition(
+        sortIssues(openIssues.map(toFeedIssue), 'priority').map((i) => i.id),
+        issue.id,
+      );
+
+  const statusEvents: StatusEvent[] = auditLog.flatMap((entry) => {
+    const status =
+      entry.action === 'issue.status_changed' ? statusOf(entry.newValue) : null;
+    return status
+      ? [{ status, at: entry.createdAt, by: actorName(entry) }]
+      : [];
   });
-  const relevantAuditLog = auditLog.filter(
-    (entry) =>
-      entry.entityId === issue.id ||
-      issue.recommendations.some((r) => r.id === entry.entityId),
+  const steps = buildStatusSteps(issue, statusEvents).map((step) => ({
+    ...step,
+    detail: step.at
+      ? [formatWhen(now, step.at, timeZone), step.by && firstName(step.by)]
+          .filter(Boolean)
+          .join(' · ')
+      : null,
+  }));
+  const closedStep = closed ? steps[steps.length - 1] : null;
+
+  const signals = issue.insight.evidence.filter(
+    (e) => e.sourceType !== 'contributing_factor',
+  );
+  const factors = issue.insight.evidence.filter(
+    (e) => e.sourceType === 'contributing_factor',
   );
 
-  track('issue_opened', {
-    organizationId: issue.organizationId,
-    issueId: issue.id,
-  });
+  const pending = issue.recommendations.filter((r) => r.status === 'Pending');
+  const decided = issue.recommendations.filter((r) => r.status !== 'Pending');
+  const decidedNote = (recommendationId: string, status: string) => {
+    const entry = auditLog.find(
+      (e) =>
+        e.action === 'recommendation.decided' &&
+        e.entityId === recommendationId,
+    );
+    if (!entry) return undefined;
+    return `${DECISION_LABEL[status] ?? status} by ${firstName(actorName(entry))} · ${formatWhen(now, entry.createdAt, timeZone)}`;
+  };
+
+  const recommendationTitles = new Map(
+    issue.recommendations.map((r) => [r.id, r.title]),
+  );
+  const activity = [
+    ...auditLog.map((entry) => ({
+      id: entry.id,
+      actor: actorName(entry),
+      text: describeActivity(entry, recommendationTitles),
+      at: entry.createdAt,
+    })),
+    {
+      id: 'detected',
+      actor: 'OpsLens',
+      text: 'detected this',
+      at: issue.detectedAt,
+    },
+  ];
+
+  const impact =
+    issue.impactAmount === null
+      ? null
+      : formatMoney(Number(issue.impactAmount), issue.impactCurrency);
+
+  const facts: KeyFact[] = [
+    { label: 'Impact', value: impact ?? 'Not estimated', muted: !impact },
+    {
+      label: 'Status',
+      value: ISSUE_STATUS_LABEL[issue.status],
+      action: closed ? undefined : (
+        <IssueStatusControls
+          issueId={issue.id}
+          status={issue.status}
+          mode="progress"
+        />
+      ),
+    },
+    {
+      label: 'Owner',
+      value: issue.assignee?.name ?? 'Unassigned',
+      muted: !issue.assignee,
+    },
+    {
+      label: 'Detected',
+      value: capitalise(formatWhen(now, issue.detectedAt, timeZone)),
+    },
+  ];
+
+  const sectionHeading = 'text-(--color-text-primary) [font:var(--font-h2)]';
+  const quiet = 'text-(--color-text-tertiary) [font:var(--font-caption)]';
+  const body =
+    'text-(length:--font-desktop-body-regular-size) leading-(--font-desktop-body-regular-line-height) text-(--color-text-primary)';
+  const navArrow =
+    'flex size-(--space-8) items-center justify-center rounded-(--radius-md) text-(--color-text-secondary) hover:bg-(--color-surface-elevated) hover:text-(--color-text-primary) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none';
 
   return (
-    <div className="flex max-w-2xl flex-col gap-(--space-6)">
-      {/* Summary */}
-      <div className="flex flex-col gap-(--space-2)">
-        <div className="flex items-center gap-(--space-2)">
-          <SeverityBadge severity={issue.severity} />
-          <ConfidenceTag confidence={issue.insight.confidence} />
-          {issue.priorityScore !== null && (
-            <span className="text-(--color-text-tertiary) [font:var(--font-caption)]">
-              Priority score: {issue.priorityScore}
-            </span>
-          )}
-        </div>
-        <h1 className="[font:var(--font-h1)]">{issue.title}</h1>
-        <p className="text-(--color-text-secondary) [font:var(--font-body)]">
-          {issue.insight.summary}
-        </p>
-        <StatusStepper status={issue.status} />
-        <Link
-          href={`/assistant?seed=${encodeURIComponent(`Why is "${issue.title}" happening?`)}`}
-          className="inline-flex items-center gap-(--space-1) self-start text-(--color-brand-accent) [font:var(--font-caption)] hover:underline"
+    <div className="grid grid-cols-1 gap-x-(--space-16) gap-y-(--space-9) xl:grid-cols-[minmax(0,1fr)_var(--space-80)]">
+      <article
+        aria-labelledby="issue-title"
+        className="flex max-w-3xl min-w-0 flex-col gap-(--space-9)"
+      >
+        {/* Header */}
+        <header className="flex flex-col gap-(--space-4)">
+          <nav
+            aria-label="Issue navigation"
+            className="flex min-h-(--space-8) items-center gap-(--space-2)"
+          >
+            <Link
+              href="/issues"
+              className="inline-flex items-center gap-(--space-1) rounded-(--radius-sm) text-(--color-brand-accent) [font:var(--font-label-md)] hover:underline focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              Issues
+            </Link>
+            {position && (
+              <div className="ml-auto flex items-center gap-(--space-1)">
+                <span className={cn(quiet, 'pr-(--space-1)')}>
+                  {position.position} of {position.total} open
+                </span>
+                {position.previousId ? (
+                  <Link
+                    href={`/issues/${position.previousId}`}
+                    aria-label="Previous issue"
+                    className={navArrow}
+                  >
+                    <ArrowLeft size={16} aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className={cn(navArrow, 'opacity-40')}
+                  >
+                    <ArrowLeft size={16} />
+                  </span>
+                )}
+                {position.nextId ? (
+                  <Link
+                    href={`/issues/${position.nextId}`}
+                    aria-label="Next issue"
+                    className={navArrow}
+                  >
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className={cn(navArrow, 'opacity-40')}
+                  >
+                    <ArrowRight size={16} />
+                  </span>
+                )}
+              </div>
+            )}
+          </nav>
+
+          <div className="flex flex-wrap items-center gap-x-(--space-3) gap-y-(--space-2)">
+            <div className="flex flex-wrap items-center gap-(--space-1-5) text-(--color-text-secondary) [font:var(--font-caption)]">
+              <SeverityBadge severity={issue.severity} variant="inline" />
+              {department && <span>· {department}</span>}
+              <ConfidenceTag confidence={issue.insight.confidence} />
+            </div>
+            <Link
+              href={`/assistant?seed=${encodeURIComponent(`Why is "${issue.title}" happening?`)}`}
+              className={cn(
+                buttonVariants({ variant: 'secondary', size: 'sm' }),
+                'ml-auto',
+              )}
+            >
+              Ask about this issue
+            </Link>
+          </div>
+
+          <h1
+            id="issue-title"
+            className="text-(--color-text-primary) [font:var(--font-h1)] md:[font:var(--font-display)]"
+          >
+            {issue.title}
+          </h1>
+
+          <KeyFacts facts={facts} fourUpFrom="md" />
+
+          <StatusStepper
+            status={issue.status}
+            steps={steps}
+            className="pt-(--space-2)"
+          />
+        </header>
+
+        {/* Summary — OpsLens's reading of the evidence below. */}
+        <section
+          aria-labelledby="summary-heading"
+          className="flex flex-col gap-(--space-2)"
         >
-          <MessageSquare size={12} aria-hidden="true" />
-          Ask AI about this issue
-        </Link>
-      </div>
+          <h2 id="summary-heading" className={sectionHeading}>
+            Summary
+          </h2>
+          <p className={body}>{issue.insight.summary}</p>
+          <div className="flex flex-wrap items-center gap-(--space-2)">
+            <span className={quiet}>
+              Drafted by OpsLens
+              {signals.length === 1
+                ? ' from the evidence row below'
+                : signals.length > 1
+                  ? ` from the ${signals.length} evidence rows below`
+                  : ''}
+            </span>
+            <ConfidenceTag confidence={issue.insight.confidence} />
+          </div>
+        </section>
 
-      {/* Business impact — see db-migration-runner/SKILL.md's
-          Issue.impactAmount note: only populated when it can be computed
-          from real invoice data, never estimated to fill the space. */}
-      <div className="flex flex-wrap items-baseline gap-(--space-2) rounded-(--radius-md) border border-(--color-brand-accent) bg-(--color-brand-tint-subtle) p-(--space-4)">
-        <span className="text-(--color-text-tertiary) [font:var(--font-label)]">
-          Business impact
-        </span>
-        <span className="tabular-nums [font:var(--font-h1)]">
-          {issue.impactAmount !== null
-            ? `$${Number(issue.impactAmount).toLocaleString()}`
-            : 'Not yet quantified'}
-        </span>
-      </div>
-
-      {/* Evidence */}
-      <EvidencePanel
-        evidence={issue.insight.evidence
-          .filter((e) => e.sourceType !== 'contributing_factor')
-          .map((e) => ({
-            id: e.id,
-            sourceType: e.sourceType,
-            description: e.description,
-            metricValue: e.metricValue,
-            comparisonValue: e.comparisonValue,
-            period: e.period,
-          }))}
-      />
-
-      {/* Root Cause */}
-      <Card className="flex flex-col gap-(--space-3)">
-        <h2 className="[font:var(--font-h2)]">Root Cause</h2>
-        {issue.insight.rootCauseNarrative ? (
-          <>
-            <p className="text-(--color-text-secondary) [font:var(--font-body)]">
-              {issue.insight.rootCauseNarrative}
+        {/* Evidence — the recorded data, never hidden. */}
+        <section
+          aria-labelledby="evidence-heading"
+          className="flex flex-col gap-(--space-2)"
+        >
+          <div className="flex flex-wrap items-baseline gap-x-(--space-3)">
+            <h2 id="evidence-heading" className={sectionHeading}>
+              Evidence
+            </h2>
+            {signals.length > 0 && (
+              <span className={quiet}>
+                {signals.length} {signals.length === 1 ? 'signal' : 'signals'}
+              </span>
+            )}
+          </div>
+          {signals.length > 0 ? (
+            <EvidencePanel variant="table" evidence={signals} />
+          ) : (
+            <p className={quiet}>
+              No evidence rows were recorded for this issue, so treat the
+              summary above with care.
             </p>
-            <CausalChain
-              outcome={issue.title}
-              factors={issue.insight.evidence
-                .filter((e) => e.sourceType === 'contributing_factor')
-                .map((e) => ({ id: e.id, description: e.description }))}
-            />
-          </>
-        ) : (
-          <p className="text-(--color-text-tertiary) [font:var(--font-body)]">
-            Not yet established — this insight didn&apos;t clear the confidence
-            bar for a root-cause explanation.
-          </p>
-        )}
-      </Card>
+          )}
+        </section>
 
-      {/* Recommendation */}
-      <div className="flex flex-col gap-(--space-3)">
-        <h2 className="[font:var(--font-h2)]">Recommendations</h2>
-        {issue.recommendations.length === 0 ? (
-          <Card>
+        {/* Likely cause — inferred, and labelled as such. */}
+        <section
+          aria-labelledby="cause-heading"
+          className="flex flex-col gap-(--space-4)"
+        >
+          <div className="flex flex-wrap items-center gap-x-(--space-3) gap-y-(--space-1)">
+            <h2 id="cause-heading" className={sectionHeading}>
+              Likely cause
+            </h2>
+            {issue.insight.rootCauseNarrative && (
+              <span className="flex items-center gap-(--space-2)">
+                <span className={quiet}>Drafted by OpsLens</span>
+                <ConfidenceTag confidence={issue.insight.confidence} />
+              </span>
+            )}
+          </div>
+          {issue.insight.rootCauseNarrative ? (
+            <>
+              <p className={body}>{issue.insight.rootCauseNarrative}</p>
+              <CausalChain
+                variant="list"
+                outcome={issue.title}
+                factors={factors.map((e) => ({
+                  id: e.id,
+                  description: e.description,
+                }))}
+              />
+              <p className="text-(--color-text-secondary) [font:var(--font-caption)]">
+                A likely explanation drawn from the evidence above, not a proven
+                cause.
+              </p>
+            </>
+          ) : (
             <p className="text-(--color-text-tertiary) [font:var(--font-body)]">
-              No recommendation yet. OpsLens needs more reliable operational
-              data before suggesting an action.
+              Not established yet. The evidence didn’t clear the bar for OpsLens
+              to suggest a likely cause.
             </p>
-          </Card>
-        ) : (
-          issue.recommendations.map((recommendation) => (
+          )}
+        </section>
+
+        {/* Decision — the human call, recorded and never overwritten. */}
+        <section
+          aria-labelledby="decision-heading"
+          className="flex flex-col gap-(--space-4)"
+        >
+          <h2 id="decision-heading" className={sectionHeading}>
+            Decision
+          </h2>
+          {pending.map((recommendation) => (
             <RecommendationCard
               key={recommendation.id}
+              variant="decision"
               recommendation={recommendation}
             />
-          ))
-        )}
-      </div>
-
-      {/* Human Decision Controls — IssueStatusControls itself renders
-          nothing once an issue is Resolved/Dismissed (reopening one would
-          silently undo a recorded human decision, which this app never
-          allows), which previously left this whole section looking blank.
-          Fill that space with what actually happened instead, using data
-          already on the row — see the developer-approved audit fix. */}
-      <div className="flex flex-col gap-(--space-2)">
-        <h2 className="[font:var(--font-h2)]">Issue Status</h2>
-        {issue.status === 'Resolved' || issue.status === 'Dismissed' ? (
-          <p className="flex items-center gap-(--space-2) text-(--color-text-secondary) [font:var(--font-caption)]">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 shrink-0 rounded-(--radius-full) bg-(--color-success)"
+          ))}
+          {decided.map((recommendation) => (
+            <RecommendationCard
+              key={recommendation.id}
+              variant="decision"
+              recommendation={recommendation}
+              decidedNote={decidedNote(
+                recommendation.id,
+                recommendation.status,
+              )}
             />
-            {issue.status === 'Resolved'
-              ? `Resolved on ${(issue.resolvedAt ?? issue.updatedAt).toLocaleDateString()}`
-              : `Dismissed on ${issue.updatedAt.toLocaleDateString()}`}
-          </p>
-        ) : (
-          <IssueStatusControls issueId={issue.id} status={issue.status} />
-        )}
-      </div>
+          ))}
+          {issue.recommendations.length === 0 && (
+            <p className="text-(--color-text-tertiary) [font:var(--font-body)]">
+              No suggested next step yet. OpsLens suggests one once there’s
+              enough evidence behind this issue.
+            </p>
+          )}
 
-      {/* Activity History */}
-      {relevantAuditLog.length > 0 && (
-        <div className="flex flex-col gap-(--space-2)">
-          <h2 className="[font:var(--font-h2)]">Activity History</h2>
-          <ul className="flex flex-col gap-(--space-2)">
-            {relevantAuditLog.map((entry) => (
-              <li
-                key={entry.id}
-                className="text-(--color-text-secondary) [font:var(--font-caption)]"
-              >
-                {entry.createdAt.toLocaleString()} —{' '}
-                {humanizeAuditLogEntry(entry)}
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-col gap-(--space-2) border-t border-(--color-border-subtle) pt-(--space-4)">
+            <h3 className="text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]">
+              {closed ? 'Closed' : 'Close the issue'}
+            </h3>
+            {closedStep ? (
+              <p className="flex items-center gap-(--space-2) text-(--color-text-secondary) [font:var(--font-body)]">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-(--space-2) shrink-0 rounded-(--radius-full)',
+                    issue.status === 'Resolved'
+                      ? 'bg-(--color-success)'
+                      : 'bg-(--color-neutral)',
+                  )}
+                />
+                {issue.status === 'Resolved' ? 'Resolved' : 'Dismissed'}
+                {closedStep.detail ? ` ${closedStep.detail}` : ''}. If the same
+                pattern comes back, OpsLens raises a new issue.
+              </p>
+            ) : (
+              <>
+                <p className="text-(--color-text-secondary) [font:var(--font-body)]">
+                  Close it once things are back to normal. Closing doesn’t
+                  change any decision you’ve recorded on a suggested next step.
+                </p>
+                <IssueStatusControls
+                  issueId={issue.id}
+                  status={issue.status}
+                  mode="close"
+                />
+              </>
+            )}
+          </div>
+        </section>
+      </article>
+
+      <aside
+        aria-label="Priority"
+        className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:pt-(--space-12)"
+      >
+        <PriorityFacts
+          score={issue.priorityScore}
+          algorithmVersion={issue.priorityAlgorithmVersion}
+          rank={position}
+          rows={[
+            { label: 'Severity', value: issue.severity },
+            {
+              label: 'Confidence',
+              value: CONFIDENCE_LABEL[issue.insight.confidence],
+            },
+            {
+              label: closed ? 'Was open for' : 'Open for',
+              value: formatOpenFor(
+                issue.detectedAt,
+                closedStep?.at ?? (closed ? issue.updatedAt : now),
+              ),
+            },
+            { label: 'Impact', value: impact ?? 'Not estimated' },
+          ]}
+        />
+      </aside>
+
+      {/* Activity — straight from the audit log. */}
+      <section
+        aria-labelledby="activity-heading"
+        className="flex max-w-3xl min-w-0 flex-col"
+      >
+        <div className="flex flex-wrap items-baseline gap-x-(--space-2) pb-(--space-2)">
+          <h2 id="activity-heading" className={sectionHeading}>
+            Activity
+          </h2>
+          <span className={quiet}>
+            From the audit log · every decision is kept with a name and time
+          </span>
         </div>
-      )}
+        <ul>
+          {activity.map((item) => (
+            <li
+              key={item.id}
+              className="flex flex-wrap items-baseline gap-x-(--space-2) border-t border-(--color-border-subtle) py-(--space-3) [font:var(--font-body)]"
+            >
+              <span className="font-semibold text-(--color-text-primary)">
+                {item.actor}
+              </span>
+              <span className="min-w-0 flex-1 text-(--color-text-secondary)">
+                {item.text}
+              </span>
+              <time
+                dateTime={item.at.toISOString()}
+                className="shrink-0 text-(--color-text-tertiary) [font:var(--font-caption)]"
+              >
+                {capitalise(formatWhen(now, item.at, timeZone))}
+              </time>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import Script from 'next/script';
 import './globals.css';
 
@@ -9,6 +9,15 @@ import './globals.css';
 // already references by name — applying the className here is enough to
 // make every --font-* shorthand token resolve to this self-hosted font.
 const inter = Inter({ subsets: ['latin'] });
+
+// Mono captions (IDs, counts, section labels) — exposed as a CSS variable
+// rather than a className so it never replaces Inter as the page font;
+// tokens.css's --font-family-mono reads --font-jetbrains-mono.
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['500'],
+  variable: '--font-jetbrains-mono',
+});
 
 export const metadata: Metadata = {
   title: 'OpsLens',
@@ -22,7 +31,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.className} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${inter.className} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Runs before paint to avoid a dark->light flash — reads the same
             'opslens-theme' key components/dashboard/ThemeToggle.tsx writes.

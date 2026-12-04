@@ -2,114 +2,211 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+
 import {
-  LayoutDashboard,
   AlertCircle,
-  Sparkles,
   Building2,
   Clock,
-  MessageSquare,
+  DashboardSquare,
+  Database01,
   FileText,
-  Database,
+  FilterHorizontal,
+  MessageSquare,
   Settings,
-  SlidersHorizontal,
+  type AppIcon,
 } from '@/components/ui/icons';
 import {
   Tooltip,
+  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-  TooltipContent,
 } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
 
-// Primary navigation, organized around user intent per design-system.md's
-// Information Architecture — not one item per database entity. Only
-// Overview has a real page so far (Foundation phase); the rest are
-// deliberately disabled rather than linking to a 404, so the shell stays
-// honest about what's actually built.
-const NAV_ITEMS = [
-  {
-    label: 'Overview',
-    href: '/overview',
-    icon: LayoutDashboard,
-    enabled: true,
-  },
-  { label: 'Issues', href: '/issues', icon: AlertCircle, enabled: true },
-  {
-    label: 'Intelligence',
-    href: '/intelligence',
-    icon: Sparkles,
-    enabled: false,
-  },
-  {
-    label: 'Departments',
-    href: '/departments',
-    icon: Building2,
-    enabled: true,
-  },
-  { label: 'Timeline', href: '/timeline', icon: Clock, enabled: true },
-  {
-    label: 'AI Assistant',
-    href: '/assistant',
-    icon: MessageSquare,
-    enabled: true,
-  },
-  { label: 'Reports', href: '/reports', icon: FileText, enabled: true },
-  {
-    label: 'Simulator',
-    href: '/simulator',
-    icon: SlidersHorizontal,
-    enabled: true,
-  },
-  { label: 'Data', href: '/data', icon: Database, enabled: true },
-  { label: 'Settings', href: '/settings', icon: Settings, enabled: false },
-] as const;
+type NavItem = {
+  label: string;
+  href: string;
+  icon: AppIcon;
+  isEnabled: boolean;
+  showsOpenIssueCount?: boolean;
+};
 
-export function NavSidebar() {
+type NavGroup = { label: string | null; items: NavItem[] };
+
+type NavSidebarProps = {
+  openIssueCount: number;
+  className?: string;
+};
+
+// Grouped by what the person is doing (Figma App/Sidebar, "Grouped sidebar"
+// direction): today's work first, then investigating, planning, and
+// workspace admin. Settings has no route yet, so it stays visible but
+// disabled rather than linking to a 404.
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: null,
+    items: [
+      {
+        label: 'Morning Brief',
+        href: '/overview',
+        icon: DashboardSquare,
+        isEnabled: true,
+      },
+      {
+        label: 'Issues',
+        href: '/issues',
+        icon: AlertCircle,
+        isEnabled: true,
+        showsOpenIssueCount: true,
+      },
+    ],
+  },
+  {
+    label: 'Investigate',
+    items: [
+      { label: 'Timeline', href: '/timeline', icon: Clock, isEnabled: true },
+      {
+        label: 'Ask',
+        href: '/assistant',
+        icon: MessageSquare,
+        isEnabled: true,
+      },
+      {
+        label: 'Departments',
+        href: '/departments',
+        icon: Building2,
+        isEnabled: true,
+      },
+    ],
+  },
+  {
+    label: 'Plan',
+    items: [
+      { label: 'Reports', href: '/reports', icon: FileText, isEnabled: true },
+      {
+        label: 'Simulator',
+        href: '/simulator',
+        icon: FilterHorizontal,
+        isEnabled: true,
+      },
+    ],
+  },
+  {
+    label: 'Workspace',
+    items: [
+      { label: 'Data', href: '/data', icon: Database01, isEnabled: true },
+      {
+        label: 'Settings',
+        href: '/settings',
+        icon: Settings,
+        isEnabled: false,
+      },
+    ],
+  },
+];
+
+const ITEM_CLASSES =
+  'flex min-h-(--space-11) items-center gap-(--space-2-5) rounded-(--radius-md) px-(--space-2-5) py-(--space-2) [font:var(--font-label-md)] md:min-h-0';
+
+export function NavSidebar({ openIssueCount, className }: NavSidebarProps) {
   const pathname = usePathname();
 
   return (
     <TooltipProvider delayDuration={300}>
       <nav
         aria-label="Primary"
-        className="flex flex-1 flex-col gap-(--space-1) overflow-y-auto p-(--space-4)"
+        className={cn(
+          'flex flex-1 flex-col gap-(--space-5) overflow-y-auto',
+          className,
+        )}
       >
-        {NAV_ITEMS.map(({ label, href, icon: Icon, enabled }) => {
-          const isActive =
-            pathname === href || pathname.startsWith(`${href}/`);
-
-          return enabled ? (
-            <Link
-              key={href}
-              href={href}
-              aria-current={isActive ? 'page' : undefined}
-              className={cn(
-                'flex items-center gap-(--space-2) rounded-(--radius-sm) px-(--space-3) py-(--space-2) text-(--color-text-primary) [font:var(--font-label)]',
-                'hover:bg-(--color-surface-elevated) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none',
-                isActive &&
-                  'bg-(--color-brand-tint-medium) text-(--color-brand-accent)',
-              )}
-            >
-              <Icon size={16} aria-hidden="true" />
-              {label}
-            </Link>
-          ) : (
-            <Tooltip key={href}>
-              <TooltipTrigger asChild>
-                <span
-                  tabIndex={0}
-                  aria-disabled="true"
-                  className="flex items-center gap-(--space-2) rounded-(--radius-sm) px-(--space-3) py-(--space-2) text-(--color-disabled) [font:var(--font-label)] focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
-                >
-                  <Icon size={16} aria-hidden="true" />
-                  {label}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="right">Coming soon</TooltipContent>
-            </Tooltip>
-          );
-        })}
+        {NAV_GROUPS.map((group, index) => (
+          <div
+            key={group.label ?? index}
+            className="flex flex-col gap-(--space-0-5)"
+          >
+            {group.label && (
+              <p className="px-(--space-3) pb-(--space-1-5) text-(--color-text-tertiary) [font:var(--font-mono-caption)]">
+                {group.label}
+              </p>
+            )}
+            {group.items.map((item) => (
+              <NavLink
+                key={item.href}
+                item={item}
+                isActive={
+                  pathname === item.href || pathname.startsWith(`${item.href}/`)
+                }
+                count={item.showsOpenIssueCount ? openIssueCount : undefined}
+              />
+            ))}
+          </div>
+        ))}
       </nav>
     </TooltipProvider>
+  );
+}
+
+function NavLink({
+  item,
+  isActive,
+  count,
+}: {
+  item: NavItem;
+  isActive: boolean;
+  count?: number;
+}) {
+  const Icon = item.icon;
+
+  if (!item.isEnabled) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            tabIndex={0}
+            aria-disabled="true"
+            className={cn(
+              ITEM_CLASSES,
+              'text-(--color-disabled) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none',
+            )}
+          >
+            <Icon size={18} aria-hidden="true" />
+            {item.label}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="right">Coming soon</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return (
+    <Link
+      href={item.href}
+      aria-current={isActive ? 'page' : undefined}
+      className={cn(
+        ITEM_CLASSES,
+        'text-(--color-text-secondary) transition-colors duration-150 hover:bg-(--color-surface-elevated) hover:text-(--color-text-primary) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none motion-reduce:transition-none',
+        isActive &&
+          'bg-(--color-brand-tint-medium) text-(--color-text-primary) hover:bg-(--color-brand-tint-medium)',
+      )}
+    >
+      <Icon
+        size={18}
+        aria-hidden="true"
+        className={cn(
+          'shrink-0',
+          isActive
+            ? 'text-(--color-brand-accent)'
+            : 'text-(--color-text-tertiary)',
+        )}
+      />
+      <span className="flex-1">{item.label}</span>
+      {count !== undefined && count > 0 && (
+        <span className="text-(--color-text-tertiary) tabular-nums [font:var(--font-mono-caption)]">
+          {count}
+          <span className="sr-only"> open</span>
+        </span>
+      )}
+    </Link>
   );
 }

@@ -1,27 +1,52 @@
 import { db } from '@/lib/db';
 import { generateStructuredOutput } from '@/lib/ai/client';
+import { weeklyMemoToolSchema } from '@/lib/ai/schemas';
 import {
-  weeklyReportOutputSchema,
-  weeklyReportToolSchema,
-} from '@/lib/ai/schemas';
+  departmentForInsightType,
+  sortIssues,
+  toFeedIssue,
+  FEED_ISSUE_SELECT,
+} from '@/lib/issues-feed';
 import { logger } from '@/lib/logger';
+import {
+  issueRefs,
+  resolveMemoRefs,
+  weeklyMemoOutputSchema,
+} from '@/lib/reports';
 
-// Weekly AI Operations Report — see the master spec's section 24. Not one
-// of architecture.md's three numbered AI Processing stages (this predates
-// that table), but the same trust rules apply: grounded only in this
-// organization's data, and the report must distinguish historical facts
-// (biggestWins/biggestRisks/anomalies — what actually happened) from AI
-// interpretation and prediction (predictedRisks/recommendedPriorities).
-const SYSTEM_PROMPT = `You write a concise weekly operations report for OpsLens, an operational intelligence platform.
+// Weekly AI Operations Report — see the master spec's section 24, written
+// as the weekly memo (Figma "Reports — Weekly memo", 71:3123). Not one of
+// architecture.md's three numbered AI Processing stages, but the same trust
+// rules apply: grounded only in this organization's data, facts kept apart
+// from estimates, and nothing stored until it passes validation. The model
+// may cite an issue only by a ref from the list it's given; any other ref
+// rejects the report (lib/reports.ts's resolveMemoRefs).
+const SYSTEM_PROMPT = `You write a short weekly operations memo for OpsLens, an operational intelligence platform. The reader is an operations manager who wants to know what happened, what to watch, and what to decide.
 
 Rules you must follow exactly:
-- Only use the data provided below. Never invent metrics, customers, orders, or events.
-- biggestWins, biggestRisks, and anomalies must describe what actually happened this week (historical fact) — do not speculate in these sections.
-- predictedRisks is the one place you may forecast forward — hedge it clearly ("may," "could," "risk of") and never state a prediction as a certainty.
-- recommendedPriorities are suggestions for the user to evaluate, never framed as decisions already made.
-- If a section has nothing genuinely notable, return an empty array for it rather than manufacturing a data point to fill it.`;
+- Only use the data provided below. Never invent metrics, customers, suppliers, orders, purchase orders or events.
+- headline, summary, wentWrong and wentWell describe what actually happened this week. Do not speculate in them.
+- worthWatching is for signals that are not yet confirmed, usually issues listed with Low confidence or InsufficientEvidence. Say plainly that they are not confirmed.
+- estimates is the one place you may look ahead. Hedge every estimate ("may", "could") and base each on one listed issue.
+- recommendations are suggestions for the user to decide on in the issue, never decisions already made.
+- When an item is about a listed issue, set issueRef to that issue's ref exactly as listed (for example "I2"). Use null when it is about none of them. Never use a ref that is not listed.
+- Do not state confidence levels yourself; the page shows each issue's recorded confidence.
+- If a section has nothing genuinely notable, return an empty array rather than filling it.
+- Write plainly: short sentences, everyday words, no exclamation marks.`;
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const ISSUE_LIMIT = 15;
+
+type EventCount = { type: string; severity: string | null; _count: number };
+
+function describeCounts(rows: EventCount[]): string {
+  if (rows.length === 0) return 'none';
+  return rows
+    .map(
+      (row) => `${row.type} (${row.severity ?? 'no severity'}): ${row._count}`,
+    )
+    .join('\n');
+}
 
 export async function generateWeeklyReport(
   organizationId: string,
@@ -31,70 +56,80 @@ export async function generateWeeklyReport(
   const periodStart = new Date(periodEnd.getTime() - WEEK_MS);
   const previousPeriodStart = new Date(periodStart.getTime() - WEEK_MS);
 
-  const [thisWeekEvents, lastWeekEvents, issues, healthScore] =
-    await Promise.all([
-      db.operationalEvent.findMany({
-        where: {
-          organizationId,
-          timestamp: { gte: periodStart, lt: periodEnd },
-        },
-        select: { type: true, severity: true, timestamp: true },
-      }),
-      db.operationalEvent.findMany({
-        where: {
-          organizationId,
-          timestamp: { gte: previousPeriodStart, lt: periodStart },
-        },
-        select: { type: true, severity: true },
-      }),
-      db.issue.findMany({
-        where: {
-          organizationId,
-          detectedAt: { gte: periodStart, lt: periodEnd },
-        },
-        select: { title: true, severity: true, status: true },
-      }),
-      db.organization.findUniqueOrThrow({
-        where: { id: organizationId },
-        select: { healthScore: true },
-      }),
-    ]);
+  const countEvents = (gte: Date, lt: Date) =>
+    db.operationalEvent.groupBy({
+      by: ['type', 'severity'],
+      where: { organizationId, timestamp: { gte, lt } },
+      _count: true,
+    });
 
-  const prompt = `Current Operational Health Score: ${healthScore.healthScore ?? 'insufficient data'}
+  const [thisWeek, lastWeek, issueRows, organization] = await Promise.all([
+    countEvents(periodStart, periodEnd),
+    countEvents(previousPeriodStart, periodStart),
+    db.issue.findMany({
+      where: {
+        organizationId,
+        OR: [
+          { status: { notIn: ['Resolved', 'Dismissed'] } },
+          { detectedAt: { gte: periodStart, lt: periodEnd } },
+          { resolvedAt: { gte: periodStart, lt: periodEnd } },
+        ],
+      },
+      select: { ...FEED_ISSUE_SELECT, description: true },
+    }),
+    db.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+      select: { healthScore: true },
+    }),
+  ]);
 
-This week's operational events (${thisWeekEvents.length} total):
-${JSON.stringify(thisWeekEvents)}
+  // Highest priority first, so the cap keeps the issues that matter most.
+  const ranked = sortIssues(issueRows.map(toFeedIssue), 'priority').slice(
+    0,
+    ISSUE_LIMIT,
+  );
+  const refs = issueRefs(ranked.map((issue) => issue.id));
+  const description = new Map(issueRows.map((r) => [r.id, r.description]));
+  const issueLines = [...refs.entries()].map(([ref, id]) => {
+    const issue = ranked.find((i) => i.id === id)!;
+    return [
+      ref,
+      issue.title,
+      `severity ${issue.severity}`,
+      `status ${issue.status}`,
+      `confidence ${issue.confidence}`,
+      `department ${departmentForInsightType(issue.insightType) ?? 'none'}`,
+      `detected ${issue.detectedAt.toISOString().slice(0, 10)}`,
+      description.get(id) ?? '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+  });
 
-Previous week's operational events (${lastWeekEvents.length} total, for comparison):
-${JSON.stringify(lastWeekEvents)}
+  const prompt = `Week: ${periodStart.toISOString().slice(0, 10)} to ${periodEnd.toISOString().slice(0, 10)}
+Current Operational Health Score: ${organization.healthScore ?? 'insufficient data'}
 
-Issues detected this week:
-${JSON.stringify(issues)}
+Events this week, by type and severity:
+${describeCounts(thisWeek)}
 
-Write the weekly report from this data.`;
+Events the week before, for comparison:
+${describeCounts(lastWeek)}
+
+Issues (ref | title | severity | status | confidence | department | detected | description):
+${issueLines.length > 0 ? issueLines.join('\n') : 'none'}
+
+Write this week's memo from this data.`;
 
   let output: unknown;
-  let content: unknown;
   try {
     output = await generateStructuredOutput({
       tier: 'reasoning',
       system: SYSTEM_PROMPT,
       prompt,
       toolName: 'report_weekly_summary',
-      toolDescription: 'Report the weekly operations summary.',
-      inputSchema: weeklyReportToolSchema,
+      toolDescription: 'Report the weekly operations memo.',
+      inputSchema: weeklyMemoToolSchema,
     });
-    const parsed = weeklyReportOutputSchema.safeParse(output);
-    if (!parsed.success) {
-      logger.error('generate_weekly_report.invalid_output', {
-        organizationId,
-        issues: parsed.error.issues,
-      });
-      throw new Error(
-        'The report could not be generated from the available data.',
-      );
-    }
-    content = parsed.data;
   } catch (error) {
     logger.error('generate_weekly_report.failed', {
       organizationId,
@@ -103,13 +138,32 @@ Write the weekly report from this data.`;
     throw error;
   }
 
+  const parsed = weeklyMemoOutputSchema.safeParse(output);
+  if (!parsed.success) {
+    logger.error('generate_weekly_report.invalid_output', {
+      organizationId,
+      issues: parsed.error.issues,
+    });
+    throw new Error(
+      'The report could not be generated from the available data.',
+    );
+  }
+  const resolved = resolveMemoRefs(parsed.data, refs);
+  if (!resolved.ok) {
+    logger.error('generate_weekly_report.unknown_issue_refs', {
+      organizationId,
+      unknownRefs: resolved.unknownRefs,
+    });
+    throw new Error('The report cited issues that were not in its data.');
+  }
+
   const report = await db.report.create({
     data: {
       organizationId,
       type: 'Weekly',
       periodStart,
       periodEnd,
-      content: content as object,
+      content: resolved.memo,
       userId,
     },
   });

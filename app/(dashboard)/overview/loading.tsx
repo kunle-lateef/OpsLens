@@ -1,48 +1,32 @@
-import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 
-// Shown automatically by Next.js while OverviewPage's server-side data
-// fetch (getMorningBriefData) is in flight — see architecture.md's
-// Rendering Rules note that the real page is server-rendered, never a
-// client-side fetch. This file only fills that one network round-trip;
-// shapes mirror the real layout (Health Score card, 3 risk stat cards,
-// recommendation card) so nothing jumps around once real content arrives.
+// Shown by Next.js while OverviewPage's server-side fetch is in flight.
+// Shapes mirror the real layout — lead and figures, recommendation card,
+// ranked rows, health margin — so nothing jumps once content arrives.
 export default function OverviewLoading() {
   return (
-    <div className="flex max-w-5xl flex-col gap-(--space-6)">
-      <div className="flex flex-col gap-(--space-2)">
-        <Skeleton className="h-7 w-64" />
-        <Skeleton className="h-4 w-48" />
-      </div>
-
-      <Card className="flex flex-col gap-(--space-4)">
-        <Skeleton className="h-9 w-40" />
-        <div className="grid grid-cols-2 gap-(--space-3) sm:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex flex-col gap-(--space-1)">
-              <Skeleton className="h-3 w-14" />
-              <Skeleton className="h-5 w-8" />
-            </div>
+    <div className="flex flex-col gap-(--space-10) xl:flex-row xl:items-start xl:gap-(--space-16)">
+      <div className="flex max-w-3xl min-w-0 flex-1 flex-col gap-(--space-7)">
+        <div className="flex flex-col gap-(--space-3-5)">
+          <Skeleton className="h-(--space-4) w-(--space-48)" />
+          <Skeleton className="h-(--space-9) w-4/5" />
+          <Skeleton className="h-(--space-24) w-full rounded-(--radius-lg)" />
+          <Skeleton className="h-(--space-12) w-full" />
+        </div>
+        <Skeleton className="h-(--space-56) w-full rounded-(--radius-lg)" />
+        <div className="flex flex-col gap-(--space-2)">
+          <Skeleton className="h-(--space-6) w-(--space-40)" />
+          {[0, 1, 2, 3, 4].map((row) => (
+            <Skeleton key={row} className="h-(--space-14) w-full" />
           ))}
         </div>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-(--space-3) sm:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Card key={i} className="flex flex-col gap-(--space-1)">
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="h-8 w-10" />
-            <Skeleton className="h-3 w-24" />
-          </Card>
-        ))}
       </div>
-
-      <Card className="flex flex-col gap-(--space-2)">
-        <Skeleton className="h-3 w-28" />
-        <Skeleton className="h-5 w-72" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
-      </Card>
+      <div className="flex w-full shrink-0 flex-col gap-(--space-3) xl:w-(--space-80)">
+        <Skeleton className="h-(--space-4) w-(--space-32)" />
+        <Skeleton className="h-(--space-12) w-(--space-24)" />
+        <Skeleton className="h-(--space-14) w-full" />
+        <Skeleton className="h-(--space-48) w-full" />
+      </div>
     </div>
   );
 }

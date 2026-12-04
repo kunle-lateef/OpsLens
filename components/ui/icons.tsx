@@ -37,6 +37,12 @@ import Loading02Icon from '@hugeicons/core-free-icons/Loading02Icon';
 import FileValidationIcon from '@hugeicons/core-free-icons/FileValidationIcon';
 import Shield01Icon from '@hugeicons/core-free-icons/Shield01Icon';
 import UserCheck01Icon from '@hugeicons/core-free-icons/UserCheck01Icon';
+import DashboardSquare01Icon from '@hugeicons/core-free-icons/DashboardSquare01Icon';
+import FilterHorizontalIcon from '@hugeicons/core-free-icons/FilterHorizontalIcon';
+import Database01Icon from '@hugeicons/core-free-icons/Database01Icon';
+import MoreHorizontalIcon from '@hugeicons/core-free-icons/MoreHorizontalIcon';
+import AlertDiamondIcon from '@hugeicons/core-free-icons/AlertDiamondIcon';
+import ArrowLeft01Icon from '@hugeicons/core-free-icons/ArrowLeft01Icon';
 
 // The project's one icon set — Hugeicons' free "Stroke Rounded" collection,
 // replacing Lucide app-wide (see design-system.md's "do not mix icon
@@ -98,3 +104,13 @@ export const Loader2 = createIcon(Loading02Icon);
 export const FileCheck = createIcon(FileValidationIcon);
 export const Shield = createIcon(Shield01Icon);
 export const UserCheck = createIcon(UserCheck01Icon);
+
+// Added for the 2026 dashboard redesign's sidebar (Figma icon names in
+// parentheses) — named after the Hugeicons originals since they have no
+// earlier Lucide counterpart to keep.
+export const DashboardSquare = createIcon(DashboardSquare01Icon); // dashboard-square-01
+export const FilterHorizontal = createIcon(FilterHorizontalIcon); // filter-horizontal
+export const Database01 = createIcon(Database01Icon); // database-01
+export const MoreHorizontal = createIcon(MoreHorizontalIcon); // more-horizontal
+export const AlertDiamond = createIcon(AlertDiamondIcon); // alert-diamond
+export const ArrowLeft = createIcon(ArrowLeft01Icon); // arrow-left-01 (chevron)

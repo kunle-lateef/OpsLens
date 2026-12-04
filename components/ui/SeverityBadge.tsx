@@ -1,5 +1,7 @@
+import { cva } from 'class-variance-authority';
+
 import {
-  AlertOctagon,
+  AlertDiamond,
   AlertTriangle,
   AlertCircle,
   Info,
@@ -15,7 +17,7 @@ const SEVERITY_CONFIG: Record<
 > = {
   Critical: {
     token: '--color-critical',
-    icon: AlertOctagon,
+    icon: AlertDiamond,
     label: 'Critical severity',
   },
   High: { token: '--color-high', icon: AlertTriangle, label: 'High severity' },
@@ -32,9 +34,32 @@ const SEVERITY_CONFIG: Record<
   },
 };
 
+const severityBadgeVariants = cva('inline-flex items-center', {
+  variants: {
+    variant: {
+      // Filled pill — black text on the severity fill (see the contrast note
+      // below). The default everywhere severity needs to stand out.
+      filled:
+        'gap-(--space-1) rounded-(--radius-full) px-(--space-2) py-(--space-0-5) text-black [font:var(--font-label)]',
+      // Icon in the severity colour beside plain secondary text — for dense
+      // ranked lists (Morning Brief) where a column of filled pills would
+      // outshout the titles. Icon + word, so never colour alone.
+      inline:
+        'gap-(--space-1-5) text-(--color-text-secondary) [font:var(--font-caption)]',
+      // Icon alone, for list rows where the severity column would crowd the
+      // title (Issues list). Each severity has its own icon shape, so it
+      // still isn't colour alone; the word stays available as the
+      // accessible name and a hover title.
+      icon: '',
+    },
+  },
+  defaultVariants: { variant: 'filled' },
+});
+
 type SeverityBadgeProps = {
   /** IssueSeverity ('Critical'|'High'|'Medium'|'Low') or NotificationSeverity (same, with 'Informational' instead of 'Low') — see code-style.md for why these stay distinct enums. */
   severity: Severity;
+  variant?: 'filled' | 'inline' | 'icon';
   className?: string;
 };
 
@@ -60,7 +85,11 @@ type SeverityBadgeProps = {
  * both themes, closing that gap without any change needed here. The icon +
  * text label still means severity is never conveyed by color alone.
  */
-export function SeverityBadge({ severity, className }: SeverityBadgeProps) {
+export function SeverityBadge({
+  severity,
+  variant = 'filled',
+  className,
+}: SeverityBadgeProps) {
   const config = SEVERITY_CONFIG[severity];
   const Icon = config.icon;
 
@@ -68,14 +97,26 @@ export function SeverityBadge({ severity, className }: SeverityBadgeProps) {
     <span
       role="status"
       aria-label={config.label}
-      className={cn(
-        'inline-flex items-center gap-(--space-1) rounded-(--radius-full) px-(--space-2) py-(--space-0-5) text-black [font:var(--font-label)]',
-        className,
-      )}
-      style={{ backgroundColor: `var(${config.token})` }}
+      title={variant === 'icon' ? severity : undefined}
+      className={cn(severityBadgeVariants({ variant }), className)}
+      style={
+        variant === 'filled'
+          ? { backgroundColor: `var(${config.token})` }
+          : undefined
+      }
     >
-      <Icon aria-hidden="true" className="h-3 w-3" />
-      {severity}
+      {/* Wrapped so the inline variant can colour just the icon; the icon
+          component takes no style prop. */}
+      <span
+        aria-hidden="true"
+        className="inline-flex shrink-0"
+        style={
+          variant !== 'filled' ? { color: `var(${config.token})` } : undefined
+        }
+      >
+        <Icon size={variant === 'filled' ? 12 : variant === 'icon' ? 16 : 14} />
+      </span>
+      {variant !== 'icon' && severity}
     </span>
   );
 }

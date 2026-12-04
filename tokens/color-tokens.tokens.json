@@ -355,7 +355,7 @@
         "tertiary-metadata": {
           "description": "",
           "type": "color",
-          "value": "#818798ff",
+          "value": "#8a90a1ff",
           "blendMode": "normal",
           "extensions": {
             "org.lukasoppermann.figmaDesignTokens": {
@@ -389,6 +389,18 @@
               "exportKey": "color"
             }
           }
+        },
+        "control": {
+          "description": "Borders of form controls, chips and dropdowns. 3:1 against both surfaces (WCAG 1.4.11).",
+          "type": "color",
+          "value": "#70768bff",
+          "blendMode": "normal"
+        },
+        "selected": {
+          "description": "Border of a selected chip, card or segment. 3:1 against both surfaces.",
+          "type": "color",
+          "value": "#5b8cffff",
+          "blendMode": "normal"
         }
       },
       "overlay": {
@@ -587,7 +599,7 @@
         "success-improving": {
           "description": "",
           "type": "color",
-          "value": "#308552ff",
+          "value": "#2b7a4bff",
           "blendMode": "normal",
           "extensions": {
             "org.lukasoppermann.figmaDesignTokens": {
@@ -809,6 +821,18 @@
               "exportKey": "color"
             }
           }
+        },
+        "control": {
+          "description": "Borders of form controls, chips and dropdowns. 3:1 against both surfaces (WCAG 1.4.11).",
+          "type": "color",
+          "value": "#868c9fff",
+          "blendMode": "normal"
+        },
+        "selected": {
+          "description": "Border of a selected chip, card or segment. 3:1 against both surfaces.",
+          "type": "color",
+          "value": "#3d63d9ff",
+          "blendMode": "normal"
         }
       },
       "overlay": {

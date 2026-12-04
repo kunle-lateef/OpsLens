@@ -22,3 +22,24 @@ describe('SeverityBadge', () => {
     expect(container.querySelector('svg')).toBeInTheDocument();
   });
 });
+
+describe('SeverityBadge inline variant', () => {
+  it('keeps the icon and the word, without the filled background', () => {
+    const { container } = render(
+      <SeverityBadge severity="High" variant="inline" />,
+    );
+    const badge = screen.getByRole('status', { name: 'High severity' });
+    expect(badge).toHaveTextContent('High');
+    expect(badge).not.toHaveStyle({ backgroundColor: 'var(--color-high)' });
+    expect(container.querySelector('svg')).toBeInTheDocument();
+  });
+});
+
+describe('SeverityBadge icon variant', () => {
+  it('shows only the icon but keeps the severity as its name and title', () => {
+    render(<SeverityBadge severity="Critical" variant="icon" />);
+    const badge = screen.getByRole('status', { name: 'Critical severity' });
+    expect(badge).not.toHaveTextContent('Critical');
+    expect(badge).toHaveAttribute('title', 'Critical');
+  });
+});

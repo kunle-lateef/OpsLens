@@ -46,9 +46,7 @@ describe('RecommendationCard', () => {
     expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Modify' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Dismiss' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
     expect(screen.queryByText('Pending your decision')).not.toBeInTheDocument();
   });
 
@@ -97,25 +95,25 @@ describe('RecommendationCard', () => {
   it('shows the server-returned error message and never toasts or refreshes when the decision fails', async () => {
     mockedDecide.mockResolvedValue({
       ok: false,
-      error: { code: 'FORBIDDEN', message: 'Viewers cannot decide on recommendations.' },
+      error: {
+        code: 'FORBIDDEN',
+        message: 'Viewers cannot decide on recommendations.',
+      },
     });
     const user = userEvent.setup();
     render(<RecommendationCard recommendation={baseRecommendation} />);
 
     await user.click(screen.getByRole('button', { name: 'Reject' }));
 
-    expect(
-      await screen.findByRole('alert'),
-    ).toHaveTextContent('Viewers cannot decide on recommendations.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Viewers cannot decide on recommendations.',
+    );
     expect(toastSuccess).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
   });
 
   it('disables all four actions while a decision is in flight', async () => {
-    let resolveDecision: (value: {
-      ok: true;
-      data: null;
-    }) => void = () => {};
+    let resolveDecision: (value: { ok: true; data: null }) => void = () => {};
     mockedDecide.mockReturnValue(
       new Promise((resolve) => {
         resolveDecision = resolve;
@@ -137,5 +135,56 @@ describe('RecommendationCard', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Modify' })).not.toBeDisabled();
     });
+  });
+});
+
+describe('RecommendationCard plain variant', () => {
+  it('labels the block as the suggested next step and keeps all four decisions', () => {
+    render(
+      <RecommendationCard
+        variant="plain"
+        recommendation={baseRecommendation}
+      />,
+    );
+
+    expect(
+      screen.getByRole('region', { name: 'Suggested next step' }),
+    ).toBeInTheDocument();
+    for (const name of ['Accept', 'Modify', 'Reject', 'Dismiss']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByText(/OpsLens doesn’t act on it/)).toBeInTheDocument();
+  });
+});
+
+describe('RecommendationCard decision variant', () => {
+  it('marks a pending step as not decided', () => {
+    render(
+      <RecommendationCard
+        variant="decision"
+        recommendation={baseRecommendation}
+      />,
+    );
+    expect(
+      screen.getByText('Suggested next step · not decided'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
+  });
+
+  it('shrinks a decided step to a record of who decided, with no actions', () => {
+    render(
+      <RecommendationCard
+        variant="decision"
+        recommendation={{ ...baseRecommendation, status: 'Accepted' }}
+        decidedNote="Accepted by Funmi · today, 11:40"
+      />,
+    );
+    expect(
+      screen.getByText('Accepted by Funmi · today, 11:40'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Can’t be changed by a later analysis'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

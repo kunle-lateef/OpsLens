@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from '@/components/ui/icons';
+import { formatEvidenceValue, formatNumber } from '@/lib/brief-format';
+import { formatChange } from '@/lib/issue-detail';
 import { cn } from '@/lib/cn';
 
 export type EvidenceItem = {
@@ -15,6 +17,16 @@ export type EvidenceItem = {
 
 type EvidencePanelProps = {
   evidence: EvidenceItem[];
+  /**
+   * 'panel' (default): the collapsible panel.
+   * 'rows': always-visible label / value rows with no toggle, for a
+   * recommendation summary (Morning Brief) — the reasons sit right under the
+   * recommendation they support, so there's nothing to collapse.
+   * 'table': the full evidence table on Issue Detail (Figma 293:404) —
+   * signal, value, what it's compared with and the change. On phones each
+   * row folds the comparison and change into a line under the signal.
+   */
+  variant?: 'panel' | 'rows' | 'table';
   className?: string;
 };
 
@@ -28,10 +40,117 @@ type EvidencePanelProps = {
  * click"); the collapse toggle is for managing density on a page with many
  * evidence items, not for hiding evidence's existence.
  */
-export function EvidencePanel({ evidence, className }: EvidencePanelProps) {
+export function EvidencePanel({
+  evidence,
+  variant = 'panel',
+  className,
+}: EvidencePanelProps) {
   const [isExpanded, setIsExpanded] = useState(true);
 
   if (evidence.length === 0) return null;
+
+  if (variant === 'table') {
+    const headCell =
+      'pb-(--space-2) text-right font-normal text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]';
+    return (
+      <table className={cn('w-full border-collapse', className)}>
+        <caption className="sr-only">Evidence</caption>
+        <thead className="hidden md:table-header-group">
+          <tr className="border-b border-(--color-border-subtle)">
+            <th scope="col" className={cn(headCell, 'text-left')}>
+              Signal
+            </th>
+            <th scope="col" className={cn(headCell, 'w-(--space-20)')}>
+              Value
+            </th>
+            <th scope="col" className={cn(headCell, 'w-(--space-36)')}>
+              Compared with
+            </th>
+            <th scope="col" className={cn(headCell, 'w-(--space-20)')}>
+              Change
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {evidence.map((item) => {
+            const comparison =
+              item.comparisonValue === null
+                ? null
+                : formatNumber(item.comparisonValue);
+            const change = formatChange(item.metricValue, item.comparisonValue);
+            const phoneLine = [
+              comparison && 'was ' + comparison,
+              change,
+              item.period,
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              <tr
+                key={item.id}
+                className="border-t border-(--color-border-subtle) align-top"
+              >
+                <td className="py-(--space-3) pr-(--space-3)">
+                  <span className="block text-(--color-text-primary) [font:var(--font-body)]">
+                    {item.description}
+                  </span>
+                  {item.period && (
+                    <span className="hidden text-(--color-text-tertiary) [font:var(--font-caption)] md:block">
+                      {item.period}
+                    </span>
+                  )}
+                  {phoneLine && (
+                    <span className="block text-(--color-text-tertiary) [font:var(--font-caption)] md:hidden">
+                      {phoneLine}
+                    </span>
+                  )}
+                </td>
+                <td className="py-(--space-3) text-right text-(--color-text-primary) tabular-nums [font:var(--font-mono-label)]">
+                  {item.metricValue === null
+                    ? '—'
+                    : formatNumber(item.metricValue)}
+                </td>
+                <td className="hidden py-(--space-3) pl-(--space-3) text-right text-(--color-text-tertiary) tabular-nums [font:var(--font-caption)] md:table-cell">
+                  {comparison ?? '—'}
+                </td>
+                <td className="hidden py-(--space-3) pl-(--space-3) text-right text-(--color-text-secondary) tabular-nums [font:var(--font-mono-label)] md:table-cell">
+                  {change ?? '—'}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    );
+  }
+
+  if (variant === 'rows') {
+    return (
+      <ul aria-label="Evidence" className={cn('flex flex-col', className)}>
+        {evidence.map((item) => {
+          const value = formatEvidenceValue(
+            item.metricValue,
+            item.comparisonValue,
+          );
+          return (
+            <li
+              key={item.id}
+              className="flex items-start justify-between gap-(--space-4) border-t border-(--color-border-subtle) py-(--space-2-5)"
+            >
+              <span className="text-(--color-text-secondary) [font:var(--font-body)]">
+                {item.description}
+              </span>
+              {value && (
+                <span className="shrink-0 text-right text-(--color-text-primary) tabular-nums [font:var(--font-mono-label)]">
+                  {value}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 
   return (
     <div
