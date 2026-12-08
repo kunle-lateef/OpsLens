@@ -142,3 +142,51 @@ export function buildFacts(counts: AssistantCounts): Fact[] {
 export function factLine(fact: Fact): string {
   return `${fact.ref} | ${fact.label}: ${fact.value}${fact.baseline ? ` (${fact.baseline})` : ''} [${fact.source}]`;
 }
+
+/** An Evidence row as the issue's Ask panel needs it. */
+export type EvidenceRow = {
+  description: string;
+  metricValue: number | null;
+  comparisonValue: number | null;
+  period: string | null;
+};
+
+export const EVIDENCE_SOURCE = 'Evidence on this issue';
+const MAX_EVIDENCE_LABEL = 140;
+/** The most evidence rows an answer can cite, highest relevance first. */
+export const MAX_EVIDENCE_FACTS = 8;
+const evidenceNumber = (value: number) =>
+  value.toLocaleString('en-GB', { maximumFractionDigits: 2 });
+
+/**
+ * The issue's own Evidence rows as citable facts, numbered on from
+ * `after` (the org-wide facts come first). Only rows with a recorded value
+ * qualify — the same rows the issue page's Evidence table shows, so the
+ * panel never shows a number the issue page doesn't (developer-approved).
+ */
+export function evidenceFacts(
+  evidence: EvidenceRow[],
+  issueId: string,
+  after: number,
+): Fact[] {
+  return evidence
+    .filter((row) => row.metricValue !== null)
+    .slice(0, MAX_EVIDENCE_FACTS)
+    .map((row, index) => {
+      const label = row.description.trim();
+      return {
+        ref: `F${after + index + 1}`,
+        label:
+          label.length > MAX_EVIDENCE_LABEL
+            ? `${label.slice(0, MAX_EVIDENCE_LABEL - 1).trimEnd()}…`
+            : label,
+        value: evidenceNumber(row.metricValue!),
+        baseline:
+          row.comparisonValue === null
+            ? null
+            : `was ${evidenceNumber(row.comparisonValue)}${row.period ? ` · ${row.period}` : ''}`,
+        source: EVIDENCE_SOURCE,
+        href: `/issues/${issueId}#evidence-heading`,
+      };
+    });
+}

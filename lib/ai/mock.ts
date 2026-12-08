@@ -200,6 +200,8 @@ function mockAssistantAnswer(prompt: string) {
     factRef(/Late deliveries/),
     factRef(/Complaints, last 7 days/),
     factRef(/Stock lines at or below/),
+    // On an issue's Ask panel, its first recorded evidence row too.
+    factRef(/.*\[Evidence on this issue\]$/),
   ].filter((ref): ref is string => Boolean(ref));
   const issueRef = /^(I\d+) \|/m.exec(prompt)?.[1] ?? null;
   return {

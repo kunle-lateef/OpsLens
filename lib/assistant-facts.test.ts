@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildFacts, factLine, type AssistantCounts } from './assistant-facts';
+import {
+  MAX_EVIDENCE_FACTS,
+  buildFacts,
+  evidenceFacts,
+  factLine,
+  type AssistantCounts,
+  type EvidenceRow,
+} from './assistant-facts';
 
 const counts: AssistantCounts = {
   health: { score: 68.4, version: 1 },
@@ -72,5 +79,54 @@ describe('factLine', () => {
     expect(factLine(first)).toBe(
       'F1 | Late deliveries, last 7 days: 14 (9 the 7 days before) [Deliveries]',
     );
+  });
+});
+
+describe('evidenceFacts', () => {
+  const row = (o: Partial<EvidenceRow>): EvidenceRow => ({
+    description: 'Delayed deliveries over 30 days',
+    metricValue: 14,
+    comparisonValue: 6,
+    period: 'last 30 days',
+    ...o,
+  });
+
+  it('numbers on from the counted facts and links to the evidence', () => {
+    expect(evidenceFacts([row({})], 'issue-1', 7)).toEqual([
+      {
+        ref: 'F8',
+        label: 'Delayed deliveries over 30 days',
+        value: '14',
+        baseline: 'was 6 · last 30 days',
+        source: 'Evidence on this issue',
+        href: '/issues/issue-1#evidence-heading',
+      },
+    ]);
+  });
+
+  it('skips rows with no value and caps how many are cited', () => {
+    const rows = [
+      row({ metricValue: null }),
+      ...Array.from({ length: 12 }, (_, i) =>
+        row({ metricValue: i + 0.256, comparisonValue: null }),
+      ),
+    ];
+    const facts = evidenceFacts(rows, 'issue-1', 0);
+    expect(facts).toHaveLength(MAX_EVIDENCE_FACTS);
+    expect(facts[0]).toMatchObject({
+      ref: 'F1',
+      value: '0.26',
+      baseline: null,
+    });
+  });
+
+  it('shortens long descriptions', () => {
+    const [fact] = evidenceFacts(
+      [row({ description: 'x'.repeat(300) })],
+      'issue-1',
+      0,
+    );
+    expect(fact.label.length).toBeLessThanOrEqual(140);
+    expect(fact.label.endsWith('…')).toBe(true);
   });
 });

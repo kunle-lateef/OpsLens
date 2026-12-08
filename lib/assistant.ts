@@ -202,3 +202,24 @@ export const ASSISTANT_DATA_TYPES = [
   'invoices',
   'inventory',
 ] as const;
+
+/**
+ * The Ask panel's suggested questions for one issue. Fixed wording, not
+ * model-written, so they never claim anything about the data.
+ */
+export function issueQuestions(issue: {
+  pendingRecommendation: string | null;
+}): string[] {
+  const pending = issue.pendingRecommendation?.trim().replace(/[.?!]+$/, '');
+  const short =
+    pending && pending.length > MAX_TITLE
+      ? `${pending.slice(0, MAX_TITLE - 1).trimEnd()}…`
+      : pending;
+  return [
+    'Why is this happening?',
+    short
+      ? `What should I weigh before deciding on “${short}”?`
+      : 'What would make OpsLens more sure about this?',
+    'Is this getting better or worse?',
+  ];
+}

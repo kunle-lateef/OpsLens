@@ -1,6 +1,7 @@
-import { factLine } from '@/lib/assistant-facts';
+import { EVIDENCE_SOURCE, factLine } from '@/lib/assistant-facts';
 import { resolveAnswerRefs, type StoredAnswer } from '@/lib/assistant';
 import {
+  AssistantIssueNotFoundError,
   gatherAssistantContext,
   type AssistantContext,
 } from '@/lib/ai/assistant-context';
@@ -44,17 +45,36 @@ export function buildAssistantPrompt(
   question: string,
   context: AssistantContext,
 ): string {
+  const counted = context.facts.filter((f) => f.source !== EVIDENCE_SOURCE);
+  const evidence = context.facts.filter((f) => f.source === EVIDENCE_SOURCE);
   return [
     `Question: ${question}`,
     '',
     `Organization: ${context.organizationName}`,
+    ...(context.focus
+      ? [
+          '',
+          'The user is asking from the page of issue I1. Answer about I1 unless the question clearly asks about something else, and link a next step to I1 only if it isn’t already one of its pending suggestions.',
+        ]
+      : []),
     '',
     'Facts counted from this organization’s imported data:',
-    ...context.facts.map(factLine),
+    ...counted.map(factLine),
+    ...(context.focus
+      ? [
+          '',
+          evidence.length > 0
+            ? 'Evidence recorded on issue I1 when it was detected (citable like any fact):'
+            : 'Evidence recorded on issue I1: none with a value.',
+          ...evidence.map(factLine),
+        ]
+      : []),
     '',
-    context.issues.length > 0
-      ? 'Open issues, highest priority first:'
-      : 'Open issues: none.',
+    context.issues.length === 0
+      ? 'Open issues: none.'
+      : context.focus
+        ? 'Issues — I1 is the one being asked about; the rest are open issues, highest priority first:'
+        : 'Open issues, highest priority first:',
     ...issueLines(context),
   ].join('\n');
 }
@@ -63,17 +83,25 @@ export type AnswerQuestionResult =
   | { ok: true; answer: StoredAnswer; context: AssistantContext }
   | {
       ok: false;
-      code: 'CONTEXT_UNAVAILABLE' | 'AI_UNAVAILABLE' | 'INVALID_ANSWER';
+      code:
+        | 'ISSUE_NOT_FOUND'
+        | 'CONTEXT_UNAVAILABLE'
+        | 'AI_UNAVAILABLE'
+        | 'INVALID_ANSWER';
     };
 
 export async function answerQuestion(
   organizationId: string,
   question: string,
+  issueId?: string,
 ): Promise<AnswerQuestionResult> {
   let context: AssistantContext;
   try {
-    context = await gatherAssistantContext(organizationId);
+    context = await gatherAssistantContext(organizationId, { issueId });
   } catch (error) {
+    if (error instanceof AssistantIssueNotFoundError) {
+      return { ok: false, code: 'ISSUE_NOT_FOUND' };
+    }
     logger.error('assistant.context_failed', {
       organizationId,
       error: String(error),
