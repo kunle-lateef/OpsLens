@@ -20,6 +20,7 @@ type DashboardShellProps = {
   openIssueCount: number;
   notifications: Notification[];
   unreadNotificationCount: number;
+  timeZone: string;
   children: React.ReactNode;
 };
 
@@ -37,6 +38,7 @@ export function DashboardShell({
   openIssueCount,
   notifications,
   unreadNotificationCount,
+  timeZone,
   children,
 }: DashboardShellProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -91,6 +93,7 @@ export function DashboardShell({
         <NotificationBell
           notifications={notifications}
           unreadCount={unreadNotificationCount}
+          timeZone={timeZone}
         />
       </div>
 
@@ -133,6 +136,7 @@ export function DashboardShell({
           freshness={freshness}
           notifications={notifications}
           unreadNotificationCount={unreadNotificationCount}
+          timeZone={timeZone}
         />
         <main className="flex-1 overflow-y-auto p-(--space-6) md:px-(--space-12) md:py-(--space-8)">
           {children}

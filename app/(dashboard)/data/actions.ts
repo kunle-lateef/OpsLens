@@ -16,6 +16,7 @@ import {
 import { track } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { ok, err, type ActionResult } from '@/lib/result';
+import { startNewCycleIfDue } from '@/lib/usage';
 import { revalidatePath } from 'next/cache';
 
 /**
@@ -63,7 +64,9 @@ export async function createDataImport(
   const organization = await db.organization.findUniqueOrThrow({
     where: { id: organizationId },
   });
-  if (organization.usageCount >= organization.usageQuota) {
+  // A new monthly cycle starts with the first import after the last ended.
+  const usage = await startNewCycleIfDue(organization, new Date());
+  if (usage.used >= usage.quota) {
     return err(
       'QUOTA_EXCEEDED',
       'This workspace has used all its imports for the current cycle.',

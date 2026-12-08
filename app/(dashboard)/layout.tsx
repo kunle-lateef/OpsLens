@@ -62,6 +62,7 @@ export default async function DashboardLayout({
       openIssueCount={openIssueCount}
       notifications={notifications}
       unreadNotificationCount={unreadNotificationCount}
+      timeZone={organization?.timezone ?? 'UTC'}
     >
       {children}
       <Toaster />

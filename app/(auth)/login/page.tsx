@@ -59,6 +59,11 @@ function LoginForm() {
           Workspace created — sign in to continue.
         </p>
       )}
+      {searchParams.get('joined') === 'success' && (
+        <p className="mb-(--space-4) rounded-(--radius-md) border border-(--color-success) px-(--space-3) py-(--space-2) text-(--color-success) [font:var(--font-caption)]">
+          You’ve joined the workspace — sign in with your new password.
+        </p>
+      )}
       <form action={handleSubmit} className="flex flex-col gap-(--space-4)">
         <Input
           name="email"

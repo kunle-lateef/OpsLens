@@ -40,8 +40,7 @@ type NavSidebarProps = {
 
 // Grouped by what the person is doing (Figma App/Sidebar, "Grouped sidebar"
 // direction): today's work first, then investigating, planning, and
-// workspace admin. Settings has no route yet, so it stays visible but
-// disabled rather than linking to a 404.
+// workspace admin.
 const NAV_GROUPS: NavGroup[] = [
   {
     label: null,
@@ -99,7 +98,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Settings',
         href: '/settings',
         icon: Settings,
-        isEnabled: false,
+        isEnabled: true,
       },
     ],
   },

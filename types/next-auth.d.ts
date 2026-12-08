@@ -30,5 +30,7 @@ declare module '@auth/core/jwt' {
     organizationId: string;
     roleId: string;
     roleName: RoleName;
+    /** When lib/auth.ts last re-read the user's role and status (ms). */
+    checkedAt?: number;
   }
 }

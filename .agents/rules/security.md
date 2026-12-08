@@ -40,6 +40,10 @@ Session tokens are managed by the auth provider, which is chosen specifically to
 
 Logout invalidates the session on the server side, not just the cookie. A stolen cookie is useless if the server no longer recognizes its token.
 
+**Sessions re-check the user every minute.** Sessions are JWTs, so a role change or removal would otherwise not take effect until the token expired. `callbacks.jwt` in `lib/auth.ts` re-reads the user's status, organization and role at most once every 60 seconds and ends the session (returns `null`) when the user is missing or not `active`; `authorize` refuses deactivated users. Removing a member (Settings → Members) deactivates them rather than deleting the row, so their decisions stay attributed, and unassigns their issues.
+
+**Invite links.** Only the Owner or an Admin can invite (rate limited to 20 an hour per organization), change roles or remove members — never the Owner, never themselves. An invite is a 256-bit random token; only its sha256 is stored (same reasoning as password reset tokens). It works once, expires after 7 days, and a newer invite for the same email revokes the older one. Accepting is public (`/invite`, rate limited per IP like password reset) and claims the invite with a guarded `updateMany` in the same transaction that creates the user, so a link can't be used twice. The person accepting chooses only a name and password — the email and role come from the invite. An email that already has an account can't be invited. No email is sent; the admin shares the link themselves until an email provider exists.
+
 ## Input Validation
 
 Every piece of data that enters the application from outside must be validated with Zod before it touches the database or any business logic. This applies to:

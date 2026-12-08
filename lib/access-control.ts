@@ -26,7 +26,9 @@ const PUBLIC_PATHS = new Set([
 // redirected away from when already signed in: a signed-in user might
 // reasonably open the privacy policy or terms from inside the app, not
 // just before creating an account.
-const ALWAYS_ACCESSIBLE_PATHS = new Set(['/privacy', '/terms']);
+// An invite link too: someone signed in on a shared computer should still
+// see the invite rather than be sent to the Morning Brief.
+const ALWAYS_ACCESSIBLE_PATHS = new Set(['/privacy', '/terms', '/invite']);
 
 export function isPublicPath(pathname: string) {
   return (
