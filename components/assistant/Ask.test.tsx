@@ -9,6 +9,7 @@ import type { SourceSummary } from '@/lib/data-sources-data';
 import { AnswerCoverage } from './AnswerCoverage';
 import { AnswerView } from './AnswerView';
 import { AskView } from './AskView';
+import { IssueAskPanel } from './IssueAskPanel';
 
 vi.mock('@/app/(dashboard)/assistant/actions', () => ({
   submitFeedback: vi.fn(),
@@ -300,5 +301,85 @@ describe('AnswerCoverage', () => {
       screen.getByText('Customers, Suppliers, Payments'),
     ).toBeInTheDocument();
     expect(screen.getByText('Not used for answers yet')).toBeInTheDocument();
+  });
+});
+
+describe('IssueAskPanel', () => {
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  function renderPanel() {
+    render(
+      <IssueAskPanel
+        issueId="issue-1"
+        organizationName="Oja Home"
+        evidenceFacts={3}
+        questions={[
+          'Why is this happening?',
+          'Is this getting better or worse?',
+        ]}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ask about this issue' }),
+    );
+  }
+
+  it('opens beside the issue with suggested questions', () => {
+    renderPanel();
+    expect(
+      screen.getByRole('dialog', { name: 'Ask about this issue' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Suggested for this issue' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('asks about this issue and keeps the answer when reopened', async () => {
+    global.fetch = respond({
+      ok: true,
+      data: { interactionId: 'int-1', answer: answered },
+    });
+    renderPanel();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Why is this happening?' }),
+    );
+
+    expect(
+      await screen.findByText('Late deliveries rose on last week.'),
+    ).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/assistant',
+      expect.objectContaining({
+        body: JSON.stringify({
+          question: 'Why is this happening?',
+          issueId: 'issue-1',
+        }),
+      }),
+    );
+    expect(
+      screen.getByText(
+        'Using this issue · 3 evidence values · Oja Home’s data',
+      ),
+    ).toBeInTheDocument();
+    // The next step is on this issue already, so there's no link back to it.
+    expect(
+      screen.queryByRole('link', { name: /Open the issue/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Decide on the reorder suggestion.'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ask about this issue' }),
+    );
+    expect(
+      screen.getByText('Late deliveries rose on last week.'),
+    ).toBeInTheDocument();
   });
 });

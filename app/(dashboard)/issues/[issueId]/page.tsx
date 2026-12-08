@@ -2,8 +2,8 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import type { IssueStatus } from '@prisma/client';
 
+import { IssueAskPanel } from '@/components/assistant/IssueAskPanel';
 import { ArrowLeft, ArrowRight } from '@/components/ui/icons';
-import { buttonVariants } from '@/components/ui/Button';
 import { ConfidenceTag } from '@/components/ui/ConfidenceTag';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { CausalChain } from '@/components/issues/CausalChain';
@@ -14,6 +14,8 @@ import { PriorityFacts } from '@/components/issues/PriorityFacts';
 import { RecommendationCard } from '@/components/issues/RecommendationCard';
 import { StatusStepper } from '@/components/issues/StatusStepper';
 import { track } from '@/lib/analytics';
+import { issueQuestions } from '@/lib/assistant';
+import { evidenceFacts } from '@/lib/assistant-facts';
 import { getSession } from '@/lib/auth';
 import { formatMoney, formatWhen } from '@/lib/brief-format';
 import { cn } from '@/lib/cn';
@@ -127,7 +129,7 @@ export default async function IssueDetailPage({
     }),
     db.organization.findUnique({
       where: { id: organizationId },
-      select: { timezone: true },
+      select: { name: true, timezone: true },
     }),
   ]);
 
@@ -304,15 +306,14 @@ export default async function IssueDetailPage({
               {department && <span>· {department}</span>}
               <ConfidenceTag confidence={issue.insight.confidence} />
             </div>
-            <Link
-              href={`/assistant?seed=${encodeURIComponent(`Why is "${issue.title}" happening?`)}`}
-              className={cn(
-                buttonVariants({ variant: 'secondary', size: 'sm' }),
-                'ml-auto',
-              )}
-            >
-              Ask about this issue
-            </Link>
+            <IssueAskPanel
+              issueId={issue.id}
+              organizationName={organization?.name ?? 'Your organization'}
+              evidenceFacts={evidenceFacts(signals, issue.id, 0).length}
+              questions={issueQuestions({
+                pendingRecommendation: pending[0]?.title ?? null,
+              })}
+            />
           </div>
 
           <h1

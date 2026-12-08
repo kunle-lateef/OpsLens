@@ -24,9 +24,13 @@ function fail(status: number, code: string, message: string) {
 }
 
 const FAILURE: Record<
-  'CONTEXT_UNAVAILABLE' | 'AI_UNAVAILABLE' | 'INVALID_ANSWER',
+  | 'ISSUE_NOT_FOUND'
+  | 'CONTEXT_UNAVAILABLE'
+  | 'AI_UNAVAILABLE'
+  | 'INVALID_ANSWER',
   [number, string]
 > = {
+  ISSUE_NOT_FOUND: [404, 'This issue couldn’t be found.'],
   CONTEXT_UNAVAILABLE: [
     500,
     'Couldn’t load your operational data. Please try again.',
@@ -66,11 +70,11 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return fail(400, 'INVALID_INPUT', 'Please ask a question.');
   }
-  const { question } = parsed.data;
+  const { question, issueId } = parsed.data;
 
   track('ai_question_submitted', { organizationId, userId });
 
-  const result = await answerQuestion(organizationId, question);
+  const result = await answerQuestion(organizationId, question, issueId);
   if (!result.ok) {
     const [status, message] = FAILURE[result.code];
     return fail(status, result.code, message);
@@ -88,6 +92,7 @@ export async function POST(request: Request) {
         question,
         answer: answerPlainText(result.answer),
         model: isAiMockModeEnabled() ? 'mock-local' : 'claude-sonnet-5',
+        context: issueId ? { issueId } : undefined,
         sources: {
           answer: result.answer,
           factCount: result.context.facts.length,

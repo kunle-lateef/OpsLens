@@ -5,6 +5,7 @@ import type { AssistantAnswerOutput } from '@/lib/ai/schemas';
 import {
   answerPlainText,
   answerSources,
+  issueQuestions,
   resolveAnswerRefs,
   starterQuestions,
   type Fact,
@@ -114,5 +115,20 @@ describe('starterQuestions', () => {
     const [question] = starterQuestions(['x'.repeat(120)]);
     expect(question.length).toBeLessThanOrEqual(90);
     expect(question).toContain('…');
+  });
+});
+
+describe('issueQuestions', () => {
+  it('asks about the pending suggestion when there is one', () => {
+    expect(
+      issueQuestions({ pendingRecommendation: 'Review Supplier A.' }),
+    ).toEqual([
+      'Why is this happening?',
+      'What should I weigh before deciding on “Review Supplier A”?',
+      'Is this getting better or worse?',
+    ]);
+    expect(issueQuestions({ pendingRecommendation: null })[1]).toBe(
+      'What would make OpsLens more sure about this?',
+    );
   });
 });

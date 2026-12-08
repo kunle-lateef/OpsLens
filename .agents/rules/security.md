@@ -95,6 +95,7 @@ This is the core trust boundary in OpsLens — there is no public, unauthenticat
 ## AI Assistant Guardrails
 
 - Every retrieval call the AI Assistant makes is scoped to the requesting user's organization, regardless of what the question asks for — the assistant cannot be prompted into cross-tenant data access by rephrasing a question.
+- A question asked from an issue carries that issue's id; the server loads it scoped to the requester's organization and answers "not found" otherwise — the id in the request is never trusted on its own.
 - A per-user and per-organization rate limit applies to AI Assistant questions, visible to the user, not a silent throttle.
 - A question outside OpsLens's operational scope (general knowledge, unrelated topics) gets a direct, honest redirect rather than an improvised answer.
 - An overly broad query ("show me everything") gets a clarifying prompt rather than an expensive, low-value full-data dump.

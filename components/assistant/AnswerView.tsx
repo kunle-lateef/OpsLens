@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { submitFeedback } from '@/app/(dashboard)/assistant/actions';
 import { buttonVariants } from '@/components/ui/Button';
+import { EVIDENCE_SOURCE } from '@/lib/assistant-facts';
 import {
   CONFIDENCE_TEXT,
   INSUFFICIENT_TEXT,
@@ -24,23 +25,38 @@ const LINK =
 export const PILL =
   'inline-flex min-h-(--space-9) items-center rounded-(--radius-full) border border-(--color-border-control) px-(--space-3) text-left text-(--color-text-secondary) [font:var(--font-label-md)] hover:text-(--color-text-primary) focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none disabled:opacity-50';
 
+type Variant = 'page' | 'panel';
+
 function Part({
   label,
   first,
+  variant,
   children,
 }: {
   label: string;
   first?: boolean;
+  variant: Variant;
   children: React.ReactNode;
 }) {
   return (
     <div
       className={cn(
-        'flex flex-col gap-(--space-2) px-(--space-5) py-(--space-4) sm:flex-row sm:gap-(--space-4)',
+        'flex flex-col gap-(--space-2)',
+        variant === 'page'
+          ? 'px-(--space-5) py-(--space-4) sm:flex-row sm:gap-(--space-4)'
+          : 'p-(--space-3)',
         !first && 'border-t border-(--color-border-subtle)',
       )}
     >
-      <h3 className={cn(KICKER, 'shrink-0 sm:w-(--space-24)')}>{label}</h3>
+      <h3
+        className={cn(
+          KICKER,
+          'shrink-0',
+          variant === 'page' && 'sm:w-(--space-24)',
+        )}
+      >
+        {label}
+      </h3>
       <div className="flex min-w-0 flex-1 flex-col gap-(--space-2)">
         {children}
       </div>
@@ -48,7 +64,54 @@ function Part({
   );
 }
 
-function MeasuredRows({ answer }: { answer: StoredAnswer }) {
+function measuredNote(answer: StoredAnswer) {
+  return answer.measured.some((fact) => fact.source === EVIDENCE_SOURCE)
+    ? 'From your data and this issue’s recorded evidence'
+    : 'Counted from your data by OpsLens';
+}
+
+function CompactMeasuredRows({ answer }: { answer: StoredAnswer }) {
+  const sources = [
+    ...new Map(answer.measured.map((f) => [f.source, f.href])).entries(),
+  ];
+  return (
+    <>
+      <ul className="flex flex-col gap-(--space-2)">
+        {answer.measured.map((fact) => (
+          <li key={fact.ref} className="flex items-baseline gap-(--space-2)">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-(--color-text-secondary) [font:var(--font-caption)]">
+                {fact.label}
+              </span>
+              {fact.baseline && (
+                <span className={CAPTION}>{fact.baseline}</span>
+              )}
+            </span>
+            <span className="shrink-0 text-(--color-text-primary) tabular-nums [font:var(--font-mono-caption)]">
+              <span className="font-bold">{fact.value}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="flex flex-wrap gap-x-(--space-2) [font:var(--font-caption)]">
+        {sources.map(([source, href]) => (
+          <Link key={source} href={href} className={LINK}>
+            {source}
+          </Link>
+        ))}
+      </p>
+    </>
+  );
+}
+
+function MeasuredRows({
+  answer,
+  variant,
+}: {
+  answer: StoredAnswer;
+  variant: Variant;
+}) {
+  if (variant === 'panel') return <CompactMeasuredRows answer={answer} />;
   return (
     <ul>
       {answer.measured.map((fact) => (
@@ -159,6 +222,8 @@ export function AnswerView({
   interactionId,
   organizationName,
   onAsk,
+  variant = 'page',
+  issueId,
 }: {
   question: string;
   /** "07:31" */
@@ -167,7 +232,12 @@ export function AnswerView({
   interactionId: string | null;
   organizationName: string;
   onAsk: (question: string) => void;
+  /** 'panel' is the Ask panel on Issue Detail, which shows the question itself. */
+  variant?: Variant;
+  /** The issue the panel is on — a next step linked to it needs no link. */
+  issueId?: string;
 }) {
+  const panel = variant === 'panel';
   const sources = answerSources(answer);
   const confidence =
     answer.kind === 'insufficient'
@@ -182,52 +252,76 @@ export function AnswerView({
 
   return (
     <article
-      className="flex flex-col gap-(--space-6)"
-      aria-labelledby="answer-question"
+      className={cn(
+        'flex flex-col',
+        panel ? 'gap-(--space-3)' : 'gap-(--space-6)',
+      )}
+      aria-labelledby={panel ? undefined : 'answer-question'}
+      aria-label={panel ? 'Answer' : undefined}
     >
-      <header className="flex flex-col gap-(--space-2)">
-        <h1
-          id="answer-question"
-          className="break-words text-(--color-text-primary) [font:var(--font-h1)]"
-        >
-          {question}
-        </h1>
-        <p className="flex flex-wrap gap-x-(--space-2) [font:var(--font-caption)]">
-          <span className="text-(--color-text-tertiary)">
-            {meta.join(' · ')}
-          </span>
-          {confidence && (
-            <>
-              <span aria-hidden="true" className="text-(--color-text-tertiary)">
-                ·
-              </span>
-              <span
-                className={
-                  confidence === 'InsufficientEvidence' || confidence === 'Low'
-                    ? 'text-(--color-high)'
-                    : 'text-(--color-text-secondary)'
-                }
-              >
-                Confidence: {CONFIDENCE_TEXT[confidence]}
-              </span>
-            </>
-          )}
-        </p>
-      </header>
+      {!panel && (
+        <header className="flex flex-col gap-(--space-2)">
+          <h1
+            id="answer-question"
+            className="break-words text-(--color-text-primary) [font:var(--font-h1)]"
+          >
+            {question}
+          </h1>
+          <p className="flex flex-wrap gap-x-(--space-2) [font:var(--font-caption)]">
+            <span className="text-(--color-text-tertiary)">
+              {meta.join(' · ')}
+            </span>
+            {confidence && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="text-(--color-text-tertiary)"
+                >
+                  ·
+                </span>
+                <span
+                  className={
+                    confidence === 'InsufficientEvidence' ||
+                    confidence === 'Low'
+                      ? 'text-(--color-high)'
+                      : 'text-(--color-text-secondary)'
+                  }
+                >
+                  Confidence: {CONFIDENCE_TEXT[confidence]}
+                </span>
+              </>
+            )}
+          </p>
+        </header>
+      )}
 
       {answer.kind === 'answered' && (
         <>
-          <p className="text-(--color-text-primary) [font:var(--font-h2)]">
-            {answer.answer}
+          <p
+            className={cn(
+              'text-(--color-text-primary)',
+              panel ? '[font:var(--font-body)]' : '[font:var(--font-h2)]',
+            )}
+          >
+            <span className={panel ? 'font-medium' : undefined}>
+              {answer.answer}
+            </span>
           </p>
           <div className="overflow-hidden rounded-(--radius-lg) border border-(--color-border-subtle)">
-            <Part label="Measured" first>
-              <MeasuredRows answer={answer} />
-              <p className={CAPTION}>Counted from your data by OpsLens</p>
+            <Part label="Measured" first variant={variant}>
+              <MeasuredRows answer={answer} variant={variant} />
+              <p className={CAPTION}>{measuredNote(answer)}</p>
             </Part>
             {answer.likelyWhy && (
-              <Part label="Likely why">
-                <p className="text-(--color-text-primary) [font:var(--font-body)]">
+              <Part label="Likely why" variant={variant}>
+                <p
+                  className={cn(
+                    'text-(--color-text-primary)',
+                    panel
+                      ? '[font:var(--font-caption)]'
+                      : '[font:var(--font-body)]',
+                  )}
+                >
                   {answer.likelyWhy.text}
                 </p>
                 <p className={CAPTION}>
@@ -237,8 +331,15 @@ export function AnswerView({
               </Part>
             )}
             {answer.notSure && (
-              <Part label="Not sure yet">
-                <p className="text-(--color-text-primary) [font:var(--font-body)]">
+              <Part label="Not sure yet" variant={variant}>
+                <p
+                  className={cn(
+                    'text-(--color-text-primary)',
+                    panel
+                      ? '[font:var(--font-caption)]'
+                      : '[font:var(--font-body)]',
+                  )}
+                >
                   {answer.notSure.text}
                 </p>
                 {answer.notSure.dataLink && (
@@ -260,26 +361,50 @@ export function AnswerView({
 
       {answer.kind === 'insufficient' && (
         <>
-          <p className="text-(--color-text-primary) [font:var(--font-h3)]">
+          <p
+            className={cn(
+              'text-(--color-text-primary)',
+              panel
+                ? '[font:var(--font-body-emphasis)]'
+                : '[font:var(--font-h3)]',
+            )}
+          >
             {INSUFFICIENT_TEXT}
           </p>
           <div className="overflow-hidden rounded-(--radius-lg) border border-(--color-border-subtle)">
             {(answer.answer || answer.measured.length > 0) && (
-              <Part label="What I do have" first>
+              <Part label="What I do have" first variant={variant}>
                 {answer.answer && (
-                  <p className="text-(--color-text-primary) [font:var(--font-body)]">
+                  <p
+                    className={cn(
+                      'text-(--color-text-primary)',
+                      panel
+                        ? '[font:var(--font-caption)]'
+                        : '[font:var(--font-body)]',
+                    )}
+                  >
                     {answer.answer}
                   </p>
                 )}
-                {answer.measured.length > 0 && <MeasuredRows answer={answer} />}
+                {answer.measured.length > 0 && (
+                  <MeasuredRows answer={answer} variant={variant} />
+                )}
               </Part>
             )}
             {answer.notSure && (
               <Part
                 label="What’s missing"
                 first={!answer.answer && answer.measured.length === 0}
+                variant={variant}
               >
-                <p className="text-(--color-text-primary) [font:var(--font-body)]">
+                <p
+                  className={cn(
+                    'text-(--color-text-primary)',
+                    panel
+                      ? '[font:var(--font-caption)]'
+                      : '[font:var(--font-body)]',
+                  )}
+                >
                   {answer.notSure.text}
                 </p>
                 {answer.notSure.dataLink && (
@@ -301,7 +426,14 @@ export function AnswerView({
 
       {(answer.kind === 'out_of_scope' || answer.kind === 'too_broad') && (
         <div className="flex flex-col gap-(--space-3)">
-          <p className="text-(--color-text-primary) [font:var(--font-h3)]">
+          <p
+            className={cn(
+              'text-(--color-text-primary)',
+              panel
+                ? '[font:var(--font-body-emphasis)]'
+                : '[font:var(--font-h3)]',
+            )}
+          >
             {answer.kind === 'too_broad'
               ? TOO_BROAD_TEXT
               : outOfScopeText(organizationName)}
@@ -326,19 +458,29 @@ export function AnswerView({
 
       {answer.nextStep && (
         <section
-          aria-labelledby="answer-next-step"
-          className="flex flex-col items-start gap-(--space-2) rounded-(--radius-lg) border border-(--color-border-selected) p-(--space-4)"
+          aria-labelledby={panel ? 'panel-next-step' : 'answer-next-step'}
+          className={cn(
+            'flex flex-col items-start gap-(--space-2) rounded-(--radius-lg) border border-(--color-border-selected)',
+            panel ? 'p-(--space-3)' : 'p-(--space-4)',
+          )}
         >
           <h2
-            id="answer-next-step"
+            id={panel ? 'panel-next-step' : 'answer-next-step'}
             className="text-(--color-brand-accent) uppercase [font:var(--font-mono-caption)]"
           >
             Suggested next step · you decide
           </h2>
-          <p className="text-(--color-text-primary) [font:var(--font-h3)]">
+          <p
+            className={cn(
+              'text-(--color-text-primary)',
+              panel
+                ? '[font:var(--font-body-emphasis)]'
+                : '[font:var(--font-h3)]',
+            )}
+          >
             {answer.nextStep.text}
           </p>
-          {answer.nextStep.issue && (
+          {answer.nextStep.issue && answer.nextStep.issue.id !== issueId && (
             <Link
               href={`/issues/${answer.nextStep.issue.id}`}
               className={buttonVariants({ variant: 'secondary', size: 'sm' })}

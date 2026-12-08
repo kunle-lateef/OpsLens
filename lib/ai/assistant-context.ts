@@ -1,5 +1,11 @@
+import type { Prisma } from '@prisma/client';
+
 import type { Fact, IssueRefTarget } from '@/lib/assistant';
-import { buildFacts, type AssistantCounts } from '@/lib/assistant-facts';
+import {
+  buildFacts,
+  evidenceFacts,
+  type AssistantCounts,
+} from '@/lib/assistant-facts';
 import { db } from '@/lib/db';
 
 // Every query here is scoped to the requesting user's organization
@@ -133,56 +139,114 @@ export type AssistantContext = {
   organizationName: string;
   facts: Fact[];
   issues: AssistantIssue[];
+  /** Set when asked from an issue's page: that issue is always I1. */
+  focus: { ref: 'I1'; evidenceFacts: number } | null;
 };
+
+/** The issue asked about doesn't exist in this organization. */
+export class AssistantIssueNotFoundError extends Error {}
+
+function issueSelect(organizationId: string) {
+  return {
+    id: true,
+    title: true,
+    severity: true,
+    status: true,
+    insight: {
+      select: {
+        confidence: true,
+        summary: true,
+        rootCauseNarrative: true,
+      },
+    },
+    recommendations: {
+      where: { organizationId, status: 'Pending' },
+      select: { title: true },
+      take: 3,
+    },
+  } satisfies Prisma.IssueSelect;
+}
+
+type IssueRow = Prisma.IssueGetPayload<{
+  select: ReturnType<typeof issueSelect>;
+}>;
+
+function toAssistantIssue(issue: IssueRow, ref: string): AssistantIssue {
+  return {
+    ref,
+    id: issue.id,
+    title: issue.title,
+    severity: issue.severity,
+    status: issue.status,
+    confidence: issue.insight.confidence,
+    summary: issue.insight.summary,
+    rootCause: issue.insight.rootCauseNarrative,
+    pendingRecommendations: issue.recommendations.map((r) => r.title),
+  };
+}
 
 export async function gatherAssistantContext(
   organizationId: string,
-  now = new Date(),
+  options: { issueId?: string; now?: Date } = {},
 ): Promise<AssistantContext> {
-  const [organization, counts, issues] = await Promise.all([
+  const now = options.now ?? new Date();
+  const { issueId } = options;
+
+  const [organization, counts, openIssues, focus] = await Promise.all([
     db.organization.findUniqueOrThrow({
       where: { id: organizationId },
       select: { name: true },
     }),
     countAssistantData(organizationId, now),
     db.issue.findMany({
-      where: { organizationId, status: { notIn: ['Resolved', 'Dismissed'] } },
-      orderBy: { priorityScore: 'desc' },
-      take: 20,
-      select: {
-        id: true,
-        title: true,
-        severity: true,
-        status: true,
-        insight: {
-          select: {
-            confidence: true,
-            summary: true,
-            rootCauseNarrative: true,
-          },
-        },
-        recommendations: {
-          where: { organizationId, status: 'Pending' },
-          select: { title: true },
-          take: 3,
-        },
+      where: {
+        organizationId,
+        status: { notIn: ['Resolved', 'Dismissed'] },
+        ...(issueId ? { id: { not: issueId } } : {}),
       },
+      orderBy: { priorityScore: 'desc' },
+      take: issueId ? 19 : 20,
+      select: issueSelect(organizationId),
     }),
+    // Scoped by organization in the query itself, never by the id alone.
+    issueId
+      ? db.issue.findFirst({
+          where: { id: issueId, organizationId },
+          select: {
+            ...issueSelect(organizationId),
+            insight: {
+              select: {
+                ...issueSelect(organizationId).insight.select,
+                evidence: {
+                  where: { sourceType: { not: 'contributing_factor' } },
+                  orderBy: { relevanceScore: { sort: 'desc', nulls: 'last' } },
+                  select: {
+                    description: true,
+                    metricValue: true,
+                    comparisonValue: true,
+                    period: true,
+                  },
+                },
+              },
+            },
+          },
+        })
+      : null,
   ]);
+  if (issueId && !focus) throw new AssistantIssueNotFoundError();
+
+  const facts = buildFacts(counts);
+  const fromEvidence = focus
+    ? evidenceFacts(focus.insight.evidence, focus.id, facts.length)
+    : [];
+  const ordered = focus ? [focus, ...openIssues] : openIssues;
 
   return {
     organizationName: organization.name,
-    facts: buildFacts(counts),
-    issues: issues.map((issue, index) => ({
-      ref: `I${index + 1}`,
-      id: issue.id,
-      title: issue.title,
-      severity: issue.severity,
-      status: issue.status,
-      confidence: issue.insight.confidence,
-      summary: issue.insight.summary,
-      rootCause: issue.insight.rootCauseNarrative,
-      pendingRecommendations: issue.recommendations.map((r) => r.title),
-    })),
+    facts: [...facts, ...fromEvidence],
+    issues: ordered.map((issue, index) =>
+      toAssistantIssue(issue, `I${index + 1}`),
+    ),
+    focus: focus ? { ref: 'I1', evidenceFacts: fromEvidence.length } : null,
   };
 }

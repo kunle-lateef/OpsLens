@@ -3,46 +3,22 @@
 import { useRef, useState, type ReactNode } from 'react';
 
 import { AnswerView, PILL } from '@/components/assistant/AnswerView';
+import { useAsk } from '@/components/assistant/useAsk';
 import { Button } from '@/components/ui/Button';
 import { Send } from '@/components/ui/icons';
-import type { AssistantResponse, StoredAnswer } from '@/lib/assistant';
 import { cn } from '@/lib/cn';
 import { MAX_QUESTION_LENGTH } from '@/lib/validators/assistant';
 
-type State =
-  | { phase: 'idle' }
-  | { phase: 'working'; question: string }
-  | {
-      phase: 'answered';
-      question: string;
-      askedAt: string;
-      answer: StoredAnswer;
-      interactionId: string | null;
-    }
-  | {
-      phase: 'failed';
-      question: string;
-      message: string;
-      /** Rate limits aren't retried; everything else offers Try again. */
-      retry: boolean;
-    };
-
-const UNREACHABLE = 'We couldn’t reach the AI Assistant. Please try again.';
-
-function timeNow() {
-  return new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date());
-}
-
-function Composer({
+export function Composer({
+  id = 'ask-question',
   placeholder,
   initialValue,
   disabled,
   autoFocus,
   onSubmit,
 }: {
+  /** The textarea's id — unique per page. */
+  id?: string;
   placeholder: string;
   initialValue?: string;
   disabled: boolean;
@@ -67,12 +43,12 @@ function Composer({
       }}
       className="flex min-h-(--space-14) w-full items-center gap-(--space-3) rounded-(--radius-lg) border border-(--color-border-control) bg-(--color-surface-elevated) py-(--space-2) pr-(--space-2) pl-(--space-4) focus-within:ring-2 focus-within:ring-(--color-focus-ring)"
     >
-      <label htmlFor="ask-question" className="sr-only">
+      <label htmlFor={id} className="sr-only">
         Your question
       </label>
       <textarea
         ref={ref}
-        id="ask-question"
+        id={id}
         rows={1}
         value={value}
         maxLength={MAX_QUESTION_LENGTH}
@@ -108,12 +84,15 @@ function Composer({
   );
 }
 
-function Working({ question }: { question: string }) {
+export function Working({ question }: { question?: string }) {
   return (
     <div className="flex flex-col gap-(--space-3)" aria-busy="true">
-      <h1 className="break-words text-(--color-text-primary) [font:var(--font-h1)]">
-        {question}
-      </h1>
+      {/* The Ask panel shows the question itself, as a bubble. */}
+      {question && (
+        <h1 className="break-words text-(--color-text-primary) [font:var(--font-h1)]">
+          {question}
+        </h1>
+      )}
       <p
         role="status"
         className="flex items-center gap-(--space-2) text-(--color-text-secondary) [font:var(--font-body)]"
@@ -145,7 +124,7 @@ function Working({ question }: { question: string }) {
   );
 }
 
-function Alert({
+export function Alert({
   tone,
   children,
   action,
@@ -188,49 +167,7 @@ export function AskView({
   /** The "What OpsLens can answer from" list, rendered on the server. */
   coverage: ReactNode;
 }) {
-  const [state, setState] = useState<State>({ phase: 'idle' });
-  const busy = state.phase === 'working';
-
-  async function ask(question: string) {
-    setState({ phase: 'working', question });
-    let body: AssistantResponse | null = null;
-    try {
-      const response = await fetch('/api/assistant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question }),
-      });
-      body = (await response
-        .json()
-        .catch(() => null)) as AssistantResponse | null;
-    } catch {
-      body = null;
-    }
-
-    if (!body) {
-      setState({
-        phase: 'failed',
-        question,
-        message: UNREACHABLE,
-        retry: true,
-      });
-    } else if (!body.ok) {
-      setState({
-        phase: 'failed',
-        question,
-        message: body.error.message,
-        retry: body.error.code !== 'RATE_LIMITED',
-      });
-    } else {
-      setState({
-        phase: 'answered',
-        question,
-        askedAt: timeNow(),
-        answer: body.data.answer,
-        interactionId: body.data.interactionId,
-      });
-    }
-  }
+  const { state, ask, busy } = useAsk();
 
   const footnote = (
     <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">

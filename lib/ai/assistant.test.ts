@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssistantContext } from '@/lib/ai/assistant-context';
 import { getMockStructuredOutput } from '@/lib/ai/mock';
 import { assistantAnswerOutputSchema } from '@/lib/ai/schemas';
-import { buildFacts } from '@/lib/assistant-facts';
+import { buildFacts, evidenceFacts } from '@/lib/assistant-facts';
 
 import {
   ASSISTANT_TOOL,
@@ -13,6 +13,7 @@ import {
 } from './assistant';
 
 vi.mock('@/lib/ai/assistant-context', () => ({
+  AssistantIssueNotFoundError: class AssistantIssueNotFoundError extends Error {},
   gatherAssistantContext: vi.fn(),
 }));
 vi.mock('@/lib/ai/client', () => ({
@@ -20,7 +21,8 @@ vi.mock('@/lib/ai/client', () => ({
   generateStructuredOutput: vi.fn(),
 }));
 
-const { gatherAssistantContext } = await import('@/lib/ai/assistant-context');
+const { AssistantIssueNotFoundError, gatherAssistantContext } =
+  await import('@/lib/ai/assistant-context');
 const { generateStructuredOutput } = await import('@/lib/ai/client');
 const mockedContext = vi.mocked(gatherAssistantContext);
 const mockedModel = vi.mocked(generateStructuredOutput);
@@ -48,6 +50,28 @@ const context: AssistantContext = {
       pendingRecommendations: ['Review Supplier A'],
     },
   ],
+  focus: null,
+};
+
+// The same context as asked from issue-1's page: its evidence is citable.
+const onIssue: AssistantContext = {
+  ...context,
+  facts: [
+    ...context.facts,
+    ...evidenceFacts(
+      [
+        {
+          description: 'Delayed deliveries over 30 days',
+          metricValue: 14,
+          comparisonValue: 6,
+          period: 'last 30 days',
+        },
+      ],
+      'issue-1',
+      context.facts.length,
+    ),
+  ],
+  focus: { ref: 'I1', evidenceFacts: 1 },
 };
 
 beforeEach(() => {
@@ -65,6 +89,27 @@ describe('buildAssistantPrompt', () => {
   });
 });
 
+describe('buildAssistantPrompt on an issue', () => {
+  it('says which issue is asked about and lists its evidence apart', () => {
+    const prompt = buildAssistantPrompt('Why?', onIssue);
+    expect(prompt).toContain('asking from the page of issue I1');
+    const lines = prompt.split('\n');
+    const heading = lines.findIndex((l) =>
+      l.startsWith('Evidence recorded on issue I1'),
+    );
+    expect(lines[heading + 1]).toBe(
+      `F${context.facts.length + 1} | Delayed deliveries over 30 days: 14 (was 6 · last 30 days) [Evidence on this issue]`,
+    );
+    // Counted facts stay under their own heading.
+    expect(heading).toBeGreaterThan(
+      lines.findIndex((l) => l.startsWith('Facts counted')),
+    );
+    expect(buildAssistantPrompt('Why?', context)).not.toContain(
+      'asking from the page',
+    );
+  });
+});
+
 describe('the mock fixture', () => {
   it('passes the same validation as a real answer', async () => {
     const prompt = buildAssistantPrompt('Why are deliveries late?', context);
@@ -73,6 +118,20 @@ describe('the mock fixture', () => {
     mockedModel.mockResolvedValue(raw);
     const result = await answerQuestion('org-1', 'Why are deliveries late?');
     expect(result.ok).toBe(true);
+  });
+
+  it('cites the issue’s evidence on the Ask panel', async () => {
+    mockedContext.mockResolvedValue(onIssue);
+    const raw = getMockStructuredOutput(
+      ASSISTANT_TOOL,
+      buildAssistantPrompt('Why?', onIssue),
+    );
+    mockedModel.mockResolvedValue(raw);
+    const result = await answerQuestion('org-1', 'Why?', 'issue-1');
+    expect(mockedContext).toHaveBeenCalledWith('org-1', { issueId: 'issue-1' });
+    expect(result.ok && result.answer.measured.map((f) => f.source)).toContain(
+      'Evidence on this issue',
+    );
   });
 });
 
@@ -112,6 +171,15 @@ describe('answerQuestion', () => {
       ok: false,
       code: 'INVALID_ANSWER',
     });
+  });
+
+  it('reports an issue from another organization as not found', async () => {
+    mockedContext.mockRejectedValueOnce(new AssistantIssueNotFoundError());
+    expect(await answerQuestion('org-1', 'Why?', 'issue-9')).toEqual({
+      ok: false,
+      code: 'ISSUE_NOT_FOUND',
+    });
+    expect(mockedModel).not.toHaveBeenCalled();
   });
 
   it('reports a context or model failure', async () => {
