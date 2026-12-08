@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/cn';
 
-type NavItem = {
+export type NavItem = {
   label: string;
   href: string;
   icon: AppIcon;
@@ -103,6 +103,11 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
+
+/** Every page the sidebar links to — the mobile tab bar and More sheet reuse it. */
+export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap(
+  (group) => group.items,
+).filter((item) => item.isEnabled);
 
 const ITEM_CLASSES =
   'flex min-h-(--space-11) items-center gap-(--space-2-5) rounded-(--radius-md) px-(--space-2-5) py-(--space-2) [font:var(--font-label-md)] md:min-h-0';
