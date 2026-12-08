@@ -124,6 +124,7 @@ model Organization {
   createdAt                   DateTime @default(now())
   updatedAt                   DateTime @updatedAt
 
+  invitations           Invitation[]
   users                 User[]
   roles                 Role[]
   dataSources           DataSource[]
@@ -175,6 +176,7 @@ model User {
   auditLogs           AuditLog[]
   reports             Report[]
   passwordResetTokens PasswordResetToken[]
+  invitationsSent     Invitation[]
 
   @@index([organizationId])
   @@map("users")
@@ -198,6 +200,29 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+/// A single-use link to join an organization with a role. Created by an
+/// Owner or Admin from Settings → Members and shared by them (no email is
+/// sent yet — see lib/invitations.ts). Only the sha256 of the token is
+/// stored, same as PasswordResetToken.
+model Invitation {
+  id             String    @id @default(cuid())
+  organizationId String
+  email          String
+  roleName       RoleName
+  tokenHash      String    @unique
+  invitedById    String
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User         @relation(fields: [invitedById], references: [id])
+
+  @@index([organizationId])
+  @@map("invitations")
 }
 
 model Role {

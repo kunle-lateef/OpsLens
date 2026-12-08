@@ -12,6 +12,7 @@ type TopbarProps = {
   freshness: string;
   notifications: Notification[];
   unreadNotificationCount: number;
+  timeZone: string;
   className?: string;
 };
 
@@ -37,6 +38,7 @@ export function Topbar({
   freshness,
   notifications,
   unreadNotificationCount,
+  timeZone,
   className,
 }: TopbarProps) {
   const pathname = usePathname();
@@ -65,6 +67,7 @@ export function Topbar({
         <NotificationBell
           notifications={notifications}
           unreadCount={unreadNotificationCount}
+          timeZone={timeZone}
         />
       </div>
     </header>

@@ -27,7 +27,7 @@ Field types below are illustrative, not binding to a specific Postgres type — 
 | name, email, avatarUrl | |
 | passwordHash | **Added during Foundation implementation, not in the original sketch.** Auth.js needs a Credentials provider (OAuth/magic-link were the only alternatives, and neither is decided anywhere else in this doc set); a password needs somewhere to live. Hashed with Node's built-in `crypto.scrypt`, never a plaintext or reversibly-encrypted value — see `security.md`'s Authentication section. Confirm with the developer if OAuth or passwordless was actually intended instead; this field is easy to leave unused but harder to retrofit blind. |
 | roleId | FK → Role |
-| status | active / deactivated — exact enum not yet defined, confirm with developer |
+| status | `active` / `deactivated` (a plain string; constants in `USER_STATUS`, `lib/settings.ts`). Removing a member deactivates rather than deletes, so audit history and decisions keep pointing at them. Deactivated users can't sign in and their sessions end within a minute (see `security.md`). |
 | createdAt / updatedAt | |
 
 ### Role
@@ -252,6 +252,22 @@ Do not store unnecessary sensitive information — see `security.md`'s Logging r
 | expiresAt | 1 hour from creation (see `lib/password-reset.ts`) |
 | usedAt | nullable; set once the token is consumed so it can't be replayed. Requesting a new reset while one is outstanding does not delete the old row — it simply becomes moot once expired or once a newer one is used, since consuming any valid token invalidates the others for that user (see Special Rules below). |
 | createdAt | |
+
+### Invitation
+**Added with Settings → Members (developer-approved: invite links, no email).**
+
+| Field | Notes |
+|---|---|
+| id, organizationId | FK → `Organization`, cascade delete; indexed |
+| email | lower-cased by the validator; one open invite per email per organization (a new one revokes the old) |
+| roleName | `RoleName`, never `Owner` |
+| tokenHash | sha256 of the raw token, unique — same reasoning as `PasswordResetToken`. The raw token exists only in the link returned once to the admin. |
+| invitedById | FK → `User` |
+| expiresAt | 7 days from creation (`lib/invite-config.ts`) |
+| acceptedAt / revokedAt | nullable; an invite is open only while both are null and it hasn't expired |
+| createdAt | |
+
+**Usage cycles.** `Organization.usageCount` counts imports since `billingCycleStart`; a cycle is one calendar month from that anchor (UTC, clamped to month end). Nothing runs on a schedule: `startNewCycleIfDue` (`lib/usage.ts`) resets the count and moves the anchor on the first import after a cycle ends, guarded on the old anchor so it resets once. Readers use `usageFor()`, which reports 0 for a cycle that has ended, never the raw column.
 
 ### MorningBriefSnapshot
 **Added post-launch, not in the original entity list.** Feeds the trend sparklines on the Morning Brief's three risk cards (Critical issues, Overdue invoices, Complaints).

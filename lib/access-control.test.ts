@@ -8,6 +8,7 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/')).toBe(true);
     expect(isPublicPath('/login')).toBe(true);
     expect(isPublicPath('/signup')).toBe(true);
+    expect(isPublicPath('/invite')).toBe(true);
     expect(isPublicPath('/forgot-password')).toBe(true);
     expect(isPublicPath('/reset-password')).toBe(true);
   });
@@ -78,6 +79,7 @@ describe('decideAccess', () => {
 
   it('lets an authenticated user view the privacy policy or terms without redirecting to /overview', () => {
     expect(decideAccess('/privacy', true, ORIGIN)).toEqual({ type: 'next' });
+    expect(decideAccess('/invite', true, ORIGIN)).toEqual({ type: 'next' });
     expect(decideAccess('/terms', true, ORIGIN)).toEqual({ type: 'next' });
   });
 

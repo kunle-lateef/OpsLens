@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   Database,
   Search,
+  Settings,
   type AppIcon,
 } from '@/components/ui/icons';
 import type { IssueSeverity } from '@prisma/client';
@@ -20,7 +21,7 @@ import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { cn } from '@/lib/cn';
 
 // Mirrors NavSidebar's enabled NAV_ITEMS exactly — see that file's comment
-// on why disabled items (Intelligence, Settings) aren't linked yet. Kept as
+// on why disabled items aren't linked yet. Kept as
 // a separate list rather than importing NavSidebar's (unexported) one,
 // since this needs icons re-paired with palette-specific keywords, not the
 // nav's own rendering.
@@ -33,6 +34,7 @@ const PAGES: { label: string; href: string; icon: AppIcon }[] = [
   { label: 'Reports', href: '/reports', icon: FileText },
   { label: 'Simulator', href: '/simulator', icon: SlidersHorizontal },
   { label: 'Data', href: '/data', icon: Database },
+  { label: 'Settings', href: '/settings/workspace', icon: Settings },
 ];
 
 type IssueResult = { id: string; title: string; severity: IssueSeverity };
