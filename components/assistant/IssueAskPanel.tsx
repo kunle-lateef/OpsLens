@@ -42,11 +42,23 @@ export function IssueAskPanel({
         </Button>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
+        {/* Phones only: dim the issue behind the sheet, as in Figma. It
+            doesn't take taps, so the panel stays non-modal. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-40 bg-(--color-overlay) sm:hidden"
+        />
         <DialogPrimitive.Content
           // Reading the issue beside the panel shouldn't close it.
           onInteractOutside={(event) => event.preventDefault()}
-          className="fixed inset-y-0 right-0 z-50 flex w-full flex-col gap-(--space-4) border-l border-(--color-border-subtle) bg-(--color-surface-elevated) px-(--space-5) pt-(--space-4) pb-(--space-5) shadow-[-8px_0_24px_rgb(0_0_0/0.35)] focus-visible:outline-none sm:w-110"
+          // Phones (Figma 288:713): a bottom sheet over most of the screen, with
+          // the issue still showing above it. From sm up: the 440px side panel.
+          className="fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] w-full flex-col gap-(--space-4) rounded-t-(--radius-xl) border-t border-(--color-border-subtle) bg-(--color-surface-elevated) px-(--space-5) pt-(--space-2) pb-[calc(var(--space-5)+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgb(0_0_0/0.35)] focus-visible:outline-none sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:h-auto sm:w-110 sm:rounded-none sm:border-t-0 sm:border-l sm:pt-(--space-4) sm:pb-(--space-5) sm:shadow-[-8px_0_24px_rgb(0_0_0/0.35)]"
         >
+          <span
+            aria-hidden="true"
+            className="mx-auto -mb-(--space-2) h-1 w-(--space-9) shrink-0 rounded-full bg-(--color-border-strong) sm:hidden"
+          />
           <div className="flex min-h-(--space-11) items-center gap-(--space-2)">
             <MessageSquare
               size={18}
