@@ -65,6 +65,9 @@ describe('sourceStatus', () => {
     expect(sourceStatus(deliveries, 0, null)).toBe('no-file');
     expect(sourceStatus(deliveries, 10, gap(0.9))).toBe('up-to-date');
     expect(sourceStatus(suppliers, 3, null)).toBe('up-to-date');
+    expect(sourceStatus(deliveries, 10, gap(0.95), true)).toBe('out-of-date');
+    // A gap outranks being out of date: it's the more specific problem.
+    expect(sourceStatus(deliveries, 10, gap(0.5), true)).toBe('gap');
     expect(sourceStatus(inventory, 10, gap(1))).toBe('not-importable');
   });
 });

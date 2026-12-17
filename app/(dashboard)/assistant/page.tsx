@@ -9,6 +9,11 @@ import { db } from '@/lib/db';
 // Ask (Figma "10 · AI Assistant"). ?seed=<question> lets another page open
 // it with a question pre-filled (the "Ask about this" links on Issue Detail
 // and the issue preview) — pre-filled only, never sent on the user's behalf.
+const getOrgTimeZone = (organizationId: string) =>
+  db.organization
+    .findUnique({ where: { id: organizationId }, select: { timezone: true } })
+    .then((o) => o?.timezone ?? 'UTC');
+
 export default async function AssistantPage({
   searchParams,
 }: {
@@ -24,7 +29,9 @@ export default async function AssistantPage({
       where: { id: organizationId },
       select: { name: true, timezone: true },
     }),
-    getSourceSummaries(organizationId, now),
+    getOrgTimeZone(organizationId).then((tz) =>
+      getSourceSummaries(organizationId, now, tz),
+    ),
     db.issue.findMany({
       where: { organizationId, status: { notIn: ['Resolved', 'Dismissed'] } },
       orderBy: { priorityScore: 'desc' },

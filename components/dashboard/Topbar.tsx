@@ -5,11 +5,15 @@ import { usePathname } from 'next/navigation';
 import type { Notification } from '@prisma/client';
 
 import { CommandPalette } from '@/components/dashboard/CommandPalette';
+import {
+  FreshnessLine,
+  type Freshness,
+} from '@/components/dashboard/FreshnessLine';
 import { NotificationBell } from '@/components/dashboard/NotificationBell';
 import { cn } from '@/lib/cn';
 
 type TopbarProps = {
-  freshness: string;
+  freshness: Freshness;
   notifications: Notification[];
   unreadNotificationCount: number;
   timeZone: string;
@@ -58,9 +62,7 @@ export function Topbar({
         <p className="truncate text-(--color-text-primary) [font:var(--font-h3)]">
           {title}
         </p>
-        <p className="truncate text-(--color-text-tertiary) [font:var(--font-caption)]">
-          {freshness}
-        </p>
+        <FreshnessLine freshness={freshness} />
       </div>
       <div className="flex shrink-0 items-center gap-(--space-3)">
         <CommandPalette />

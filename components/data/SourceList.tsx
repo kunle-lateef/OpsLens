@@ -52,7 +52,7 @@ function SourceRow({
   canImport: boolean;
   attention: boolean;
 }) {
-  const { type, weakest, status, latestFile, totalRows } = source;
+  const { type, weakest, status, latestFile, totalRows, throughText } = source;
   const Icon = ICON[type.key];
 
   let detail: string;
@@ -60,6 +60,12 @@ function SourceRow({
   else if (status === 'no-file') detail = 'No file yet';
   else if (status === 'not-importable')
     detail = 'Can’t be imported from a file yet';
+  else if (throughText)
+    // How recent the records are comes first; the file is where they came
+    // from. "Through Sun 13 Sept · 95 days old · orders.csv"
+    detail = latestFile
+      ? `${throughText} · ${latestFile.fileName}`
+      : throughText;
   else if (latestFile) detail = `${latestFile.fileName} · ${fileTime}`;
   else detail = 'No file on record';
 
@@ -82,7 +88,7 @@ function SourceRow({
         <span
           className={cn(
             '[font:var(--font-caption)]',
-            status === 'gap' || status === 'no-file'
+            status === 'gap' || status === 'no-file' || status === 'out-of-date'
               ? 'text-(--color-high)'
               : 'text-(--color-text-tertiary)',
           )}
@@ -122,7 +128,10 @@ function SourceRow({
             Fix {weakest.missing.toLocaleString('en-GB')}{' '}
             {weakest.missing === 1 ? 'row' : 'rows'}
           </Link>
-        ) : canImport && (status === 'no-file' || status === 'up-to-date') ? (
+        ) : canImport &&
+          (status === 'no-file' ||
+            status === 'out-of-date' ||
+            status === 'up-to-date') ? (
           <UploadCsvForm
             variant="link"
             label={status === 'no-file' ? 'Upload first file' : 'Upload new'}
@@ -137,10 +146,13 @@ const GROUPS: {
   title: string;
   statuses: SourceStatus[];
   attention?: boolean;
+  /** An amber heading without the highlighted rows. */
+  warn?: boolean;
   note?: string;
 }[] = [
   { title: 'Needs attention', statuses: ['gap', 'no-file'], attention: true },
-  { title: 'Up to date', statuses: ['up-to-date'] },
+  { title: 'Out of date', statuses: ['out-of-date'], warn: true },
+  { title: 'Current', statuses: ['up-to-date'] },
   {
     title: 'Not from files yet',
     statuses: ['not-importable'],
@@ -150,8 +162,9 @@ const GROUPS: {
 
 /**
  * Data Sources (Figma 71:526): every kind of record OpsLens keeps, grouped
- * by whether it needs attention. Completeness is the weakest key field in
- * the last 30 days — see lib/data-sources.ts for the definition.
+ * by whether it needs attention, then by whether its records are out of date
+ * (lib/data-through.ts). Completeness is the weakest key field in the 30
+ * days up to its newest row — see lib/data-sources.ts for the definition.
  */
 export function SourceList({
   sources,
@@ -175,7 +188,7 @@ export function SourceList({
               className={cn(
                 KICKER,
                 'pb-(--space-2)',
-                group.attention
+                group.attention || group.warn
                   ? 'text-(--color-high)'
                   : 'text-(--color-text-tertiary)',
               )}

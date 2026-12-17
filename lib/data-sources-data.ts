@@ -1,4 +1,6 @@
 import { db } from '@/lib/db';
+import { describeSourceThrough, isStale } from '@/lib/data-through';
+import { getDataThroughByType } from '@/lib/data-through-data';
 import {
   DATA_TYPES,
   WINDOW_DAYS,
@@ -30,14 +32,65 @@ const COUNTERS: Record<DataTypeKey, Counter> = {
   payments: (args) => db.payment.count(args),
 };
 
-function windowWhere(
+const LATEST_ADDED: Record<
+  DataTypeKey,
+  (organizationId: string) => Promise<Date | null>
+> = {
+  orders: (id) =>
+    db.order
+      .aggregate({ where: { organizationId: id }, _max: { createdAt: true } })
+      .then((r) => r._max.createdAt),
+  deliveries: (id) =>
+    db.delivery
+      .aggregate({ where: { organizationId: id }, _max: { createdAt: true } })
+      .then((r) => r._max.createdAt),
+  invoices: (id) =>
+    db.invoice
+      .aggregate({ where: { organizationId: id }, _max: { createdAt: true } })
+      .then((r) => r._max.createdAt),
+  complaints: (id) =>
+    db.complaint
+      .aggregate({ where: { organizationId: id }, _max: { createdAt: true } })
+      .then((r) => r._max.createdAt),
+  customers: (id) =>
+    db.customer
+      .aggregate({ where: { organizationId: id }, _max: { createdAt: true } })
+      .then((r) => r._max.createdAt),
+  suppliers: (id) =>
+    db.supplier
+      .aggregate({ where: { organizationId: id }, _max: { createdAt: true } })
+      .then((r) => r._max.createdAt),
+  inventory: async () => null,
+  payments: (id) =>
+    db.payment
+      .aggregate({ where: { organizationId: id }, _max: { createdAt: true } })
+      .then((r) => r._max.createdAt),
+};
+
+/**
+ * Where the completeness window ends: when the newest row of this type was
+ * added, so a source last imported months ago still shows how complete it
+ * was, instead of "no rows in 30 days" (UX audit item 4). Now for a
+ * snapshot type, or a type with no rows.
+ */
+export async function windowEndFor(
   organizationId: string,
   type: DataTypeConfig,
   now: Date,
+): Promise<Date> {
+  if (type.snapshot) return now;
+  const latest = await LATEST_ADDED[type.key](organizationId);
+  return latest && latest < now ? latest : now;
+}
+
+function windowWhere(
+  organizationId: string,
+  type: DataTypeConfig,
+  end: Date,
 ): Where {
   if (type.snapshot) return { organizationId };
-  const since = new Date(now.getTime() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
-  return { organizationId, createdAt: { gte: since } };
+  const since = new Date(end.getTime() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  return { organizationId, createdAt: { gte: since, lte: end } };
 }
 
 function appliesWhere(keyField: KeyField): Where {
@@ -57,10 +110,10 @@ export function gapWhere(
   organizationId: string,
   type: DataTypeConfig,
   keyField: KeyField,
-  now: Date,
+  end: Date,
 ): Where {
   return {
-    ...windowWhere(organizationId, type, now),
+    ...windowWhere(organizationId, type, end),
     ...appliesWhere(keyField),
     ...missingWhere(keyField),
   };
@@ -69,15 +122,15 @@ export function gapWhere(
 async function fieldCounts(
   organizationId: string,
   type: DataTypeConfig,
-  now: Date,
+  end: Date,
 ): Promise<FieldCount[]> {
   const count = COUNTERS[type.key];
-  const base = windowWhere(organizationId, type, now);
+  const base = windowWhere(organizationId, type, end);
   return Promise.all(
     type.keyFields.map(async (keyField) => {
       const [applicable, missing] = await Promise.all([
         count({ where: { ...base, ...appliesWhere(keyField) } }),
-        count({ where: gapWhere(organizationId, type, keyField, now) }),
+        count({ where: gapWhere(organizationId, type, keyField, end) }),
       ]);
       return { field: keyField.field, applicable, missing };
     }),
@@ -125,6 +178,10 @@ async function latestFilesByEntity(
 
 export type SourceSummary = {
   type: DataTypeConfig;
+  /** The newest record date (lib/data-through.ts); null when it has none. */
+  dataThrough: Date | null;
+  /** "Through Sun 13 Sept · 95 days old"; null when it has no record date. */
+  throughText: string | null;
   totalRows: number;
   windowRows: number;
   weakest: FieldGap | null;
@@ -135,27 +192,40 @@ export type SourceSummary = {
 export async function getSourceSummaries(
   organizationId: string,
   now: Date,
+  timeZone: string,
 ): Promise<SourceSummary[]> {
-  const [latest, ...perType] = await Promise.all([
+  const [latest, throughByType, ...perType] = await Promise.all([
     latestFilesByEntity(organizationId),
+    getDataThroughByType(organizationId, now),
     ...DATA_TYPES.map(async (type) => {
       const count = COUNTERS[type.key];
+      const end = await windowEndFor(organizationId, type, now);
       const [totalRows, windowRows, counts] = await Promise.all([
         count({ where: { organizationId } }),
-        count({ where: windowWhere(organizationId, type, now) }),
-        fieldCounts(organizationId, type, now),
+        count({ where: windowWhere(organizationId, type, end) }),
+        fieldCounts(organizationId, type, end),
       ]);
       return { type, totalRows, windowRows, counts };
     }),
   ]);
   return perType.map(({ type, totalRows, windowRows, counts }) => {
     const weakest = weakestField(type, counts);
+    const dataThrough = throughByType[type.key] ?? null;
     return {
       type,
+      dataThrough,
+      throughText: dataThrough
+        ? describeSourceThrough(now, dataThrough, timeZone, type.snapshot)
+        : null,
       totalRows,
       windowRows,
       weakest,
-      status: sourceStatus(type, totalRows, weakest),
+      status: sourceStatus(
+        type,
+        totalRows,
+        weakest,
+        dataThrough !== null && isStale(now, dataThrough, timeZone),
+      ),
       latestFile: (type.entity && latest.get(type.entity)) || null,
     };
   });
@@ -207,7 +277,8 @@ export async function getGapRows(
   now: Date,
   take: number,
 ): Promise<GapTable> {
-  const where = gapWhere(organizationId, type, keyField, now) as never;
+  const end = await windowEndFor(organizationId, type, now);
+  const where = gapWhere(organizationId, type, keyField, end) as never;
   switch (type.key) {
     case 'orders': {
       const rows = await db.order.findMany({
@@ -396,10 +467,11 @@ export async function getGapCounts(
   now: Date,
 ) {
   const count = COUNTERS[type.key];
-  const base = windowWhere(organizationId, type, now);
+  const end = await windowEndFor(organizationId, type, now);
+  const base = windowWhere(organizationId, type, end);
   const [applicable, missing, latest] = await Promise.all([
     count({ where: { ...base, ...appliesWhere(keyField) } }),
-    count({ where: gapWhere(organizationId, type, keyField, now) }),
+    count({ where: gapWhere(organizationId, type, keyField, end) }),
     type.entity
       ? latestFilesByEntity(organizationId).then(
           (files) => files.get(type.entity!) ?? null,

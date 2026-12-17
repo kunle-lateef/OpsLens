@@ -7,10 +7,17 @@ import { rateLimit } from '@/lib/rate-limit';
 import { generateWeeklyReport } from '@/lib/intelligence/generate-weekly-report';
 import { track } from '@/lib/analytics';
 import { ok, err, type ActionResult } from '@/lib/result';
+import { parseWeekParam } from '@/lib/brief-window';
+import { db } from '@/lib/db';
 
-export async function generateReport(): Promise<
-  ActionResult<{ reportId: string }>
-> {
+/**
+ * `week` is "YYYY-MM-DD", the last day of an earlier, finished week to
+ * report on; omitted, the report covers the last 7 days. It's checked
+ * here, never trusted from the client.
+ */
+export async function generateReport(
+  week?: string,
+): Promise<ActionResult<{ reportId: string }>> {
   const session = await requireSession();
   const organizationId = session.user.organizationId;
 
@@ -28,10 +35,28 @@ export async function generateReport(): Promise<
     );
   }
 
+  let period: { start: Date; end: Date } | undefined;
+  if (week !== undefined) {
+    const organization = await db.organization.findUnique({
+      where: { id: organizationId },
+      select: { timezone: true },
+    });
+    const window = parseWeekParam(
+      typeof week === 'string' ? week : undefined,
+      new Date(),
+      organization?.timezone ?? 'UTC',
+    );
+    if (!window) {
+      return err('INVALID_INPUT', 'That week can’t be reported on.');
+    }
+    period = { start: window.start, end: window.end };
+  }
+
   try {
     const reportId = await generateWeeklyReport(
       organizationId,
       session.user.id,
+      period,
     );
     track('report_generated', { organizationId, reportId });
     revalidatePath('/reports');

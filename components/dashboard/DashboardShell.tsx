@@ -2,6 +2,10 @@
 
 import type { Notification } from '@prisma/client';
 
+import {
+  FreshnessLine,
+  type Freshness,
+} from '@/components/dashboard/FreshnessLine';
 import { MobileTabBar } from '@/components/dashboard/MobileTabBar';
 import { NavSidebar } from '@/components/dashboard/NavSidebar';
 import { NotificationBell } from '@/components/dashboard/NotificationBell';
@@ -16,7 +20,7 @@ type DashboardShellProps = {
   isSample: boolean;
   roleName: string;
   userName: string;
-  freshness: string;
+  freshness: Freshness;
   openIssueCount: number;
   notifications: Notification[];
   unreadNotificationCount: number;
@@ -57,9 +61,7 @@ export function DashboardShell({
     // short screen) scrolls, so the sidebar and top bar stay put.
     <div className="flex h-screen flex-col overflow-hidden bg-(--color-surface-base) md:flex-row">
       <div className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-(--space-2) border-b border-(--color-border-subtle) py-(--space-2) pr-(--space-2) pl-(--space-4) md:hidden">
-        <p className="truncate text-(--color-text-tertiary) [font:var(--font-caption)]">
-          {freshness}
-        </p>
+        <FreshnessLine freshness={freshness} />
         <NotificationBell
           notifications={notifications}
           unreadCount={unreadNotificationCount}

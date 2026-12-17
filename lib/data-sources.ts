@@ -3,7 +3,8 @@
 // only, so it's unit-tested; the queries live in lib/data-sources-data.ts.
 //
 // Completeness is a developer-approved definition: for each data type, the
-// share of rows added in the last WINDOW_DAYS days that have each key field
+// share of rows added in the WINDOW_DAYS days up to the newest row added
+// (so an old import still shows how complete it was) that have each key field
 // filled, counting only the rows the field applies to (an undelivered
 // delivery has no delivered date yet, so it isn't counted as a gap). A
 // type's completeness is its weakest key field, so the number and the
@@ -183,6 +184,8 @@ export type SourceStatus =
   | 'gap'
   /** Files can feed it, but none has. */
   | 'no-file'
+  /** Its newest record is older than STALE_AFTER_DAYS (lib/data-through.ts). */
+  | 'out-of-date'
   | 'up-to-date'
   /** No CSV mapping target exists for it yet. */
   | 'not-importable';
@@ -191,10 +194,12 @@ export function sourceStatus(
   type: DataTypeConfig,
   totalRows: number,
   weakest: FieldGap | null,
+  stale = false,
 ): SourceStatus {
   if (weakest && weakest.share < NEEDS_ATTENTION_BELOW) return 'gap';
   if (!type.entity) return 'not-importable';
   if (totalRows === 0) return 'no-file';
+  if (stale) return 'out-of-date';
   return 'up-to-date';
 }
 
