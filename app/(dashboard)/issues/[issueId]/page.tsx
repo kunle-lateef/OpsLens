@@ -8,6 +8,7 @@ import { ConfidenceTag } from '@/components/ui/ConfidenceTag';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { CausalChain } from '@/components/issues/CausalChain';
 import { EvidencePanel } from '@/components/issues/EvidencePanel';
+import { recordCountOf } from '@/lib/evidence-records';
 import { IssueStatusControls } from '@/components/issues/IssueStatusControls';
 import { KeyFacts, type KeyFact } from '@/components/issues/KeyFacts';
 import { PriorityFacts } from '@/components/issues/PriorityFacts';
@@ -99,6 +100,7 @@ export default async function IssueDetailPage({
         include: {
           evidence: {
             orderBy: { relevanceScore: { sort: 'desc', nulls: 'last' } },
+            include: { _count: { select: { records: true } } },
           },
         },
       },
@@ -171,6 +173,19 @@ export default async function IssueDetailPage({
   const signals = issue.insight.evidence.filter(
     (e) => e.sourceType !== 'contributing_factor',
   );
+  // Every row stays in one evidence table, so this page and the Issues
+  // side panel count the same rows; contributing factors are marked there
+  // and listed again under Likely cause.
+  const evidenceRows = issue.insight.evidence.map((e) => ({
+    id: e.id,
+    sourceType: e.sourceType,
+    description: e.description,
+    metricValue: e.metricValue,
+    comparisonValue: e.comparisonValue,
+    period: e.period,
+    recordCount: recordCountOf(e),
+    supportsCause: e.sourceType === 'contributing_factor',
+  }));
   const factors = issue.insight.evidence.filter(
     (e) => e.sourceType === 'contributing_factor',
   );
@@ -346,10 +361,10 @@ export default async function IssueDetailPage({
             <div className="flex flex-wrap items-center gap-(--space-2)">
               <span className={quiet}>
                 Drafted by OpsLens
-                {signals.length === 1
+                {evidenceRows.length === 1
                   ? ' from the evidence row below'
-                  : signals.length > 1
-                    ? ` from the ${signals.length} evidence rows below`
+                  : evidenceRows.length > 1
+                    ? ` from the ${evidenceRows.length} evidence rows below`
                     : ''}
               </span>
               <ConfidenceTag confidence={issue.insight.confidence} />
@@ -365,14 +380,16 @@ export default async function IssueDetailPage({
               <h2 id="evidence-heading" className={sectionHeading}>
                 Evidence
               </h2>
-              {signals.length > 0 && (
+              {evidenceRows.length > 0 && (
                 <span className={quiet}>
-                  {signals.length} {signals.length === 1 ? 'signal' : 'signals'}
+                  {evidenceRows.length}{' '}
+                  {evidenceRows.length === 1 ? 'row' : 'rows'} · each opens the
+                  records behind it
                 </span>
               )}
             </div>
-            {signals.length > 0 ? (
-              <EvidencePanel variant="table" evidence={signals} />
+            {evidenceRows.length > 0 ? (
+              <EvidencePanel variant="table" evidence={evidenceRows} />
             ) : (
               <p className={quiet}>
                 No evidence rows were recorded for this issue, so treat the

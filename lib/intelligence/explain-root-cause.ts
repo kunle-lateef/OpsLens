@@ -1,7 +1,11 @@
 import { db } from '@/lib/db';
 import { generateStructuredOutput } from '@/lib/ai/client';
 import { rootCauseOutputSchema, rootCauseToolSchema } from '@/lib/ai/schemas';
+import { eventRefs, resolveRowRefs } from '@/lib/evidence-refs';
 import { logger } from '@/lib/logger';
+
+const WINDOW_DAYS = 30;
+const EVENT_LIMIT = 200;
 
 // AI Processing stage 2 — see architecture.md's AI Processing table.
 const SYSTEM_PROMPT = `You explain the likely root cause behind an already-detected operational insight for OpsLens.
@@ -9,7 +13,8 @@ const SYSTEM_PROMPT = `You explain the likely root cause behind an already-detec
 Rules:
 - Only use the evidence provided. Never invent contributing factors not supported by it.
 - Use hedged language only: "likely," "contributing factor," "correlated," "possible explanation." Never assert proven causation from correlation.
-- If the evidence doesn't support a clear explanation, say so plainly rather than guessing.`;
+- If the evidence doesn't support a clear explanation, say so plainly rather than guessing.
+- Each listed event has a ref (E1, E2…). In each factor's recordRefs, list the refs of the events that factor rests on, and only those. Use [] when it rests on none. Never use a ref that is not listed; an unlisted ref rejects the explanation.`;
 
 /**
  * For an Insight that clears the confidence bar, constructs a
@@ -26,6 +31,22 @@ export async function explainRootCause(insightId: string): Promise<void> {
 
   if (insight.confidence === 'InsufficientEvidence') return;
 
+  // The same window detection reads, so a factor can cite a record the
+  // detected evidence didn't (a warehouse backlog behind a delivery delay).
+  const since = new Date(
+    insight.detectedAt.getTime() - WINDOW_DAYS * 24 * 60 * 60 * 1000,
+  );
+  const events = await db.operationalEvent.findMany({
+    where: {
+      organizationId: insight.organizationId,
+      timestamp: { gte: since, lte: insight.detectedAt },
+    },
+    orderBy: { timestamp: 'desc' },
+    take: EVENT_LIMIT,
+  });
+  // Ids stay on the server; the model only ever sees E-refs.
+  const refs = eventRefs(events.map((e) => e.id));
+
   const prompt = `Insight: ${insight.title}
 Summary: ${insight.summary}
 Severity: ${insight.severity}
@@ -39,6 +60,18 @@ ${JSON.stringify(
     metricValue: e.metricValue,
     comparisonValue: e.comparisonValue,
     period: e.period,
+  })),
+)}
+
+Operational events in the same period (most recent first), each with its ref:
+${JSON.stringify(
+  events.map((e, i) => ({
+    ref: `E${i + 1}`,
+    type: e.type,
+    entityType: e.entityType,
+    severity: e.severity,
+    value: e.value,
+    timestamp: e.timestamp,
   })),
 )}
 
@@ -72,18 +105,33 @@ Explain the likely contributing factors behind this insight.`;
     return;
   }
 
+  const resolved = resolveRowRefs(parsed.data.contributingFactors, refs);
+  if (!resolved.ok) {
+    logger.error('explain_root_cause.unknown_record_refs', {
+      insightId,
+      unknownRefs: resolved.unknown,
+    });
+    return;
+  }
+
   await db.$transaction([
     db.insight.update({
       where: { id: insightId },
       data: { rootCauseNarrative: parsed.data.rootCauseNarrative },
     }),
-    ...parsed.data.contributingFactors.map((factor) =>
+    ...parsed.data.contributingFactors.map((factor, i) =>
       db.evidence.create({
         data: {
           insightId,
           sourceType: 'contributing_factor',
           description: factor.description,
           relevanceScore: factor.relevanceScore,
+          recordsChecked: true,
+          records: {
+            create: resolved.ids[i].map((operationalEventId) => ({
+              operationalEventId,
+            })),
+          },
         },
       }),
     ),

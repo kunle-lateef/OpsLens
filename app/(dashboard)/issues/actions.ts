@@ -7,10 +7,15 @@ import { db } from '@/lib/db';
 import {
   updateIssueStatusSchema,
   decideOnRecommendationSchema,
+  loadEvidenceRecordsSchema,
 } from '@/lib/validators/issues';
 import { track } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { ok, err, type ActionResult } from '@/lib/result';
+import {
+  getEvidenceRecords,
+  type EvidenceRecords,
+} from '@/lib/evidence-records-data';
 
 export async function updateIssueStatus(
   input: unknown,
@@ -175,4 +180,34 @@ export async function decideOnRecommendation(
 
   revalidatePath(`/issues/${recommendation.issueId}`);
   return ok(null);
+}
+
+/**
+ * The records behind one evidence row, for the records panel. Read-only,
+ * so any signed-in member may call it; the query is scoped to the
+ * caller's organization, so an evidence id from elsewhere finds nothing.
+ */
+export async function loadEvidenceRecords(
+  input: unknown,
+): Promise<ActionResult<EvidenceRecords>> {
+  const session = await requireSession();
+  const parsed = loadEvidenceRecordsSchema.safeParse(input);
+  if (!parsed.success) {
+    return err('INVALID_INPUT', 'That evidence row can’t be opened.');
+  }
+  const { organizationId } = session.user;
+  const organization = await db.organization.findUnique({
+    where: { id: organizationId },
+    select: { timezone: true },
+  });
+  const records = await getEvidenceRecords(
+    organizationId,
+    parsed.data.evidenceId,
+    new Date(),
+    organization?.timezone ?? 'UTC',
+  );
+  if (!records) {
+    return err('NOT_FOUND', 'That evidence row wasn’t found.');
+  }
+  return ok(records);
 }

@@ -4,6 +4,7 @@ import {
   insightDetectionOutputSchema,
   insightDetectionToolSchema,
 } from '@/lib/ai/schemas';
+import { eventRefs, resolveRowRefs } from '@/lib/evidence-refs';
 import { logger } from '@/lib/logger';
 
 // AI Processing stage 1 — see architecture.md's AI Processing table.
@@ -15,6 +16,8 @@ const SYSTEM_PROMPT = `You are OpsLens's insight-detection engine for an e-comme
 Rules you must follow exactly:
 - Only use the data provided below. Never invent metrics, customers, orders, financial values, events, or causes.
 - Every insight's evidence must reference the specific data provided (a metric key, an event type, a count, a time period).
+- Each event is listed with a ref (E1, E2…). In each evidence row's recordRefs, list the refs of the events that row rests on, and only those. Use [] when a row rests on no listed event. Never use a ref that is not listed; an unlisted ref rejects the insight.
+- When a row counts events, its metricValue must equal the number of refs it cites.
 - Confidence must reflect genuine data support: use "InsufficientEvidence" rather than fabricating a numeric-sounding confidence when the data is thin, contradictory, or as plausibly a coincidence as a pattern.
 - If nothing in the data warrants an insight, return an empty insights array. Do not manufacture a finding to have something to say.`;
 
@@ -50,11 +53,27 @@ export async function detectInsights(
     return [];
   }
 
+  // Ids stay on the server; the model only ever sees E-refs.
+  const refs = eventRefs(events.map((e) => e.id));
+  const eventById = new Map(events.map((e) => [e.id, e]));
+
   const prompt = `Metrics from the last ${WINDOW_DAYS} days:
 ${JSON.stringify(metrics.map((m) => ({ key: m.key, value: m.value, unit: m.unit, periodStart: m.periodStart, periodEnd: m.periodEnd })))}
 
-Operational events from the last ${WINDOW_DAYS} days (most recent first):
-${JSON.stringify(events.map((e) => ({ type: e.type, entityType: e.entityType, severity: e.severity, value: e.value, timestamp: e.timestamp })))}
+Operational events from the last ${WINDOW_DAYS} days (most recent first), each with its ref:
+${JSON.stringify(
+  [...refs.entries()].map(([ref, id]) => {
+    const e = eventById.get(id)!;
+    return {
+      ref,
+      type: e.type,
+      entityType: e.entityType,
+      severity: e.severity,
+      value: e.value,
+      timestamp: e.timestamp,
+    };
+  }),
+)}
 
 Identify anomalies, trends, risks, and patterns worth surfacing to an operations manager.`;
 
@@ -88,6 +107,16 @@ Identify anomalies, trends, risks, and patterns worth surfacing to an operations
 
   const insightIds: string[] = [];
   for (const insight of parsed.data.insights) {
+    const resolved = resolveRowRefs(insight.evidence, refs);
+    if (!resolved.ok) {
+      // A row citing records it wasn't given can't be shown as checked, so
+      // the whole insight is dropped rather than saved half-trusted.
+      logger.error('detect_insights.unknown_record_refs', {
+        organizationId,
+        unknownRefs: resolved.unknown,
+      });
+      continue;
+    }
     const created = await db.insight.create({
       data: {
         organizationId,
@@ -98,7 +127,23 @@ Identify anomalies, trends, risks, and patterns worth surfacing to an operations
         confidence: insight.confidence,
         impactScore: insight.impactScore,
         detectedAt: new Date(),
-        evidence: { create: insight.evidence },
+        evidence: {
+          create: insight.evidence.map((row, i) => ({
+            sourceType: row.sourceType,
+            sourceId: row.sourceId,
+            description: row.description,
+            metricValue: row.metricValue,
+            comparisonValue: row.comparisonValue,
+            period: row.period,
+            relevanceScore: row.relevanceScore,
+            recordsChecked: true,
+            records: {
+              create: resolved.ids[i].map((operationalEventId) => ({
+                operationalEventId,
+              })),
+            },
+          })),
+        },
       },
     });
     insightIds.push(created.id);
