@@ -263,6 +263,8 @@ Variants:
 - `rows`: always-visible label/value rows with no toggle, directly under the recommendation they support (Morning Brief recommendation, Issues preview).
 - `table`: Issue Detail's full evidence table (Figma `293:404`) — signal, value, what it's compared with, and the change. On phones each row folds the comparison and change into a line under the signal.
 
+**Records (UX audit item 5, Figma `341:4559` / `341:5025`).** Where an `EvidenceItem` carries `recordCount`, each row starts with a **Measured** (has a number) or **Observation** (no single number) tag and ends with its records: "13 records →" opens the records panel, "No records cited" when OpsLens checked it and it cites none, "Not linked to records" for rows written before references were checked. An Observation says "No single number" once instead of three dashes. Contributing factors stay in the same table marked "Supports the likely cause", so the Issues preview and Issue Detail count the same rows. The records panel (`components/issues/EvidenceRecords.tsx`; a side panel from `sm`, a bottom sheet on phones) shows only what `lib/evidence-records-data.ts` counts from the database — figures, records by the user's own IDs, newest first, and the file each came from. When the AI's whole-number figure differs from the records it cites, the panel says both and keeps the records' count.
+
 ### CausalChain
 
 Root-cause visualization using directional connectors and hedged language ("likely," "contributing factor," "correlated") rather than asserting causation. Each node links back to the `Evidence` it's derived from.

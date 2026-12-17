@@ -8,6 +8,7 @@ import {
   IssuePreview,
   type IssuePreviewData,
 } from '@/components/issues/IssuePreview';
+import { recordCountOf } from '@/lib/evidence-records';
 import { IssuesToolbar } from '@/components/issues/IssuesToolbar';
 import { getSession } from '@/lib/auth';
 import { formatMoney } from '@/lib/brief-format';
@@ -203,6 +204,8 @@ async function getPreview(
               metricValue: true,
               comparisonValue: true,
               period: true,
+              recordsChecked: true,
+              _count: { select: { records: true } },
             },
           },
         },
@@ -240,7 +243,16 @@ async function getPreview(
     impactCurrency: issue.impactCurrency,
     detectedAt: issue.detectedAt,
     assigneeName: issue.assignee?.name ?? null,
-    insight: issue.insight,
+    insight: {
+      ...issue.insight,
+      evidence: issue.insight.evidence.map(
+        ({ recordsChecked, _count, ...row }) => ({
+          ...row,
+          recordCount: recordCountOf({ recordsChecked, _count }),
+          supportsCause: row.sourceType === 'contributing_factor',
+        }),
+      ),
+    },
     recommendation,
   };
 }

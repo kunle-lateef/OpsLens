@@ -613,7 +613,8 @@ model OperationalEvent {
   sourceId       String? // which DataImport or DataSource produced this event
   createdAt      DateTime @default(now())
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  evidenceRecords EvidenceRecord[]
 
   @@index([organizationId])
   @@index([type])
@@ -687,12 +688,34 @@ model Evidence {
   comparisonValue Float?
   period          String?
   relevanceScore  Float?
+  /// True when OpsLens checked this row's record references at creation
+  /// (UX audit item 5): its links in EvidenceRecord are the records it
+  /// cites, and none means it cites none. False on rows written before
+  /// that check existed — the page says "Not linked to records".
+  recordsChecked  Boolean  @default(false)
   createdAt       DateTime @default(now())
 
-  insight Insight @relation(fields: [insightId], references: [id], onDelete: Cascade)
+  insight Insight          @relation(fields: [insightId], references: [id], onDelete: Cascade)
+  records EvidenceRecord[]
 
   @@index([insightId])
   @@map("evidence")
+}
+
+/// One operational event an Evidence row cites. Written only from refs
+/// OpsLens checked against the list it gave the AI (lib/evidence-refs.ts),
+/// never from an id the model made up.
+model EvidenceRecord {
+  id                 String @id @default(cuid())
+  evidenceId         String
+  operationalEventId String
+
+  evidence         Evidence         @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+  operationalEvent OperationalEvent @relation(fields: [operationalEventId], references: [id], onDelete: Cascade)
+
+  @@unique([evidenceId, operationalEventId])
+  @@index([operationalEventId])
+  @@map("evidence_records")
 }
 
 /// Issue.insightId is a single FK for now. architecture.md's AI Processing

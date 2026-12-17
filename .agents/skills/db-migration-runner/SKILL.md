@@ -157,8 +157,15 @@ Treated as append-only once created — see Special Rules, below.
 | createdAt / updatedAt | |
 
 ### Evidence
-| id, insightId, sourceType, sourceId, description, metricValue, comparisonValue, period, relevanceScore, createdAt |
-|---|
+| Field | Notes |
+|---|---|
+| id, insightId, sourceType, sourceId, description, metricValue, comparisonValue, period, relevanceScore, createdAt | |
+| recordsChecked | **Added with UX audit item 5 (developer-approved, migration `20261217112007_add_evidence_records`).** True when OpsLens checked the row's record references at creation, so its `EvidenceRecord` links are exactly what it cites (none means it cites none). False on rows written before that — the UI says "Not linked to records" rather than treating them as checked. The migration also links and flags the demo organization's existing rows |
+
+### EvidenceRecord
+| Field | Notes |
+|---|---|
+| id, evidenceId, operationalEventId | **Added with UX audit item 5.** One `OperationalEvent` an `Evidence` row cites. Written only from E-refs OpsLens listed for the model and checked in `lib/evidence-refs.ts` — an unlisted ref rejects the whole insight (or root-cause explanation), never a stored id the model made up. Unique per (evidenceId, operationalEventId); cascades with either side |
 
 Required at creation for every `Insight` — see Special Rules, below.
 
@@ -303,6 +310,7 @@ Warehouse 1—* Order, InventoryItem, Delivery                (via warehouseId)
 Supplier 1—* Order, Delivery                                (via supplierId)
 Invoice 1—* Payment
 Insight 1—* Evidence
+Evidence *—* OperationalEvent                              (via EvidenceRecord)
 Insight 1—* Issue                                          (see Special Rules — this may need to become many-to-many)
 Issue 1—* Recommendation
 ```

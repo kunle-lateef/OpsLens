@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_REFS_PER_ROW } from '@/lib/evidence-refs';
 
 // Zod schemas for each pipeline stage's structured output — see
 // architecture.md's AI Processing section. Every piece of AI-generated
@@ -32,6 +33,10 @@ const evidenceInputSchema = z.object({
   comparisonValue: z.number().optional(),
   period: z.string().optional(),
   relevanceScore: z.number().min(0).max(1).optional(),
+  // The events this row rests on, by the E-refs OpsLens listed. Checked
+  // against that list before saving (lib/evidence-refs.ts); defaults to
+  // none so an observation with no records is still valid.
+  recordRefs: z.array(z.string().min(1)).max(MAX_REFS_PER_ROW).default([]),
 });
 
 export const insightDetectionOutputSchema = z.object({
@@ -85,8 +90,14 @@ export const insightDetectionToolSchema = {
                 comparisonValue: { type: 'number' },
                 period: { type: 'string' },
                 relevanceScore: { type: 'number', minimum: 0, maximum: 1 },
+                recordRefs: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description:
+                    'The refs (E1, E2…) of the listed events this row rests on. Only refs from the list; [] when it rests on none.',
+                },
               },
-              required: ['sourceType', 'description'],
+              required: ['sourceType', 'description', 'recordRefs'],
             },
           },
         },
@@ -113,6 +124,13 @@ export const rootCauseOutputSchema = z.object({
       z.object({
         description: z.string().min(1),
         relevanceScore: z.number().min(0).max(1).optional(),
+        // The events this row rests on, by the E-refs OpsLens listed. Checked
+        // against that list before saving (lib/evidence-refs.ts); defaults to
+        // none so an observation with no records is still valid.
+        recordRefs: z
+          .array(z.string().min(1))
+          .max(MAX_REFS_PER_ROW)
+          .default([]),
       }),
     )
     .min(1),
@@ -134,8 +152,14 @@ export const rootCauseToolSchema = {
         properties: {
           description: { type: 'string' },
           relevanceScore: { type: 'number', minimum: 0, maximum: 1 },
+          recordRefs: {
+            type: 'array',
+            items: { type: 'string' },
+            description:
+              'The refs (E1, E2…) of the listed records this factor rests on. Only refs from the list; [] when it rests on none.',
+          },
         },
-        required: ['description'],
+        required: ['description', 'recordRefs'],
       },
     },
   },

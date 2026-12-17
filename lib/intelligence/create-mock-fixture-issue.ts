@@ -31,6 +31,47 @@ import { logger } from '@/lib/logger';
 // eventually become. Only the priority *inputs* (detectedAt, in particular)
 // are adjusted for testing purposes — the score itself still comes from the
 // real calculatePriority function, never hardcoded.
+// Which seeded events each fixture evidence row describes, matched on its
+// wording. The real pipeline links rows from the AI's checked E-refs
+// (lib/evidence-refs.ts); the fixture has no AI call, so it links the same
+// way the add_evidence_records migration links the existing demo rows.
+const FIXTURE_RECORDS: { match: RegExp; eventType: string }[] = [
+  { match: /^Delivery delay count/, eventType: 'DELIVERY_DELAYED' },
+  { match: /^A supplier delay was recorded/, eventType: 'SUPPLIER_DELAY' },
+  {
+    match: /^Overdue invoices among affected customers/,
+    eventType: 'INVOICE_OVERDUE',
+  },
+  {
+    match: /^A warehouse backlog was recorded/,
+    eventType: 'WAREHOUSE_BACKLOG',
+  },
+];
+
+async function linkFixtureRecords(
+  organizationId: string,
+  evidence: { id: string; description: string }[],
+): Promise<void> {
+  for (const row of evidence) {
+    const rule = FIXTURE_RECORDS.find((r) => r.match.test(row.description));
+    const events = rule
+      ? await db.operationalEvent.findMany({
+          where: { organizationId, type: rule.eventType },
+          select: { id: true },
+        })
+      : [];
+    await db.evidence.update({
+      where: { id: row.id },
+      data: {
+        recordsChecked: true,
+        records: {
+          create: events.map((e) => ({ operationalEventId: e.id })),
+        },
+      },
+    });
+  }
+}
+
 export async function createMockFixtureIssue(
   organizationId: string,
 ): Promise<void> {
@@ -132,6 +173,8 @@ export async function createMockFixtureIssue(
     },
     include: { evidence: true },
   });
+
+  await linkFixtureRecords(organizationId, insight.evidence);
 
   const affectedCustomerCount = await db.complaint.count({
     where: { organizationId, createdAt: { gte: detectedAt } },
