@@ -27,6 +27,8 @@ function source(
     type: dataTypeByKey(key)!,
     totalRows: 100,
     windowRows: 50,
+    dataThrough: null,
+    throughText: null,
     weakest: null,
     status: 'up-to-date',
     latestFile: null,

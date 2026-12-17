@@ -10,6 +10,14 @@ import { FileText } from '@/components/ui/icons';
 import { hasMinimumRole } from '@/lib/authz';
 import { db } from '@/lib/db';
 import {
+  formatWindowRange,
+  parseWeekParam,
+  weekEndingOn,
+  weekParam,
+} from '@/lib/brief-window';
+import { newestDataThrough } from '@/lib/data-through';
+import { getDataThroughByType } from '@/lib/data-through-data';
+import {
   formatReportPeriod,
   formatWritten,
   memoIssueIds,
@@ -17,6 +25,34 @@ import {
 } from '@/lib/reports';
 
 const RAIL_LIMIT = 12;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * When the last 7 days have no records, the last week that has some —
+ * the week ending on the newest record's day — for Generate to offer
+ * instead (UX audit item 4). Null when the last 7 days have records, or
+ * when there's no finished earlier week to offer.
+ */
+async function earlierWeekToOffer(
+  organizationId: string,
+  now: Date,
+  timeZone: string,
+): Promise<{ param: string; label: string } | null> {
+  const recent = await db.operationalEvent.count({
+    where: {
+      organizationId,
+      timestamp: { gte: new Date(now.getTime() - WEEK_MS), lt: now },
+    },
+  });
+  if (recent > 0) return null;
+  const through = newestDataThrough(
+    await getDataThroughByType(organizationId, now),
+  );
+  if (!through) return null;
+  const param = weekParam(weekEndingOn(through.at, timeZone), timeZone);
+  const window = parseWeekParam(param, now, timeZone);
+  return window ? { param, label: formatWindowRange(window, timeZone) } : null;
+}
 
 /**
  * Reports (Figma "Reports — Weekly memo", 71:3123): the rail of weekly
@@ -48,6 +84,9 @@ export async function ReportsView({
     }),
   ]);
   const timeZone = organization?.timezone ?? 'UTC';
+  const earlierWeek = canGenerate
+    ? await earlierWeekToOffer(organizationId, new Date(), timeZone)
+    : null;
 
   if (!reportId && reports.length === 0) {
     return (
@@ -59,7 +98,11 @@ export async function ReportsView({
           icon={FileText}
           title="No weekly reports yet"
           description="A weekly report sums up what went wrong, what went well and what to decide next, with each line linked to its issue."
-          action={canGenerate ? <GenerateReportButton /> : undefined}
+          action={
+            canGenerate ? (
+              <GenerateReportButton earlierWeek={earlierWeek ?? undefined} />
+            ) : undefined
+          }
         />
       </div>
     );
@@ -81,6 +124,15 @@ export async function ReportsView({
     timeZone,
   );
   const kicker = `${period} · Written ${formatWritten(report.createdAt, timeZone)}`;
+
+  // A report written for a week with no records can only describe open
+  // issues; say so rather than let it read like a quiet week.
+  const recordsInPeriod = await db.operationalEvent.count({
+    where: {
+      organizationId,
+      timestamp: { gte: report.periodStart, lt: report.periodEnd },
+    },
+  });
 
   const cited = content?.kind === 'memo' ? memoIssueIds(content.memo) : [];
   const issueRows =
@@ -121,10 +173,27 @@ export async function ReportsView({
     <div className="flex flex-col gap-(--space-6) lg:flex-row lg:items-start lg:gap-(--space-10)">
       <div className="flex flex-col gap-(--space-4) lg:sticky lg:top-(--space-6) lg:w-(--space-48) lg:shrink-0">
         <ReportRail reports={rail} currentId={report.id} />
-        {canGenerate && <GenerateReportButton variant="quiet" />}
+        {canGenerate && (
+          <GenerateReportButton
+            variant="quiet"
+            earlierWeek={earlierWeek ?? undefined}
+          />
+        )}
       </div>
 
-      <div className="min-w-0 flex-1 xl:max-w-3xl">
+      <div className="flex min-w-0 flex-1 flex-col gap-(--space-6) xl:max-w-3xl">
+        {recordsInPeriod === 0 && (
+          <p
+            role="note"
+            className="rounded-(--radius-md) bg-(--color-surface-elevated) px-(--space-3) py-(--space-2) text-(--color-text-secondary) [font:var(--font-caption)]"
+          >
+            <span className="text-(--color-high)">
+              No records fell in {period}.
+            </span>{' '}
+            This report could only describe issues that were open at the time,
+            so it says nothing about how that week actually went.
+          </p>
+        )}
         {content?.kind === 'memo' && (
           <ReportMemo
             memo={content.memo}

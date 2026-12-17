@@ -264,6 +264,8 @@ describe('AnswerCoverage', () => {
     type: dataTypeByKey(key)!,
     totalRows: 50,
     windowRows: 50,
+    dataThrough: null,
+    throughText: null,
     weakest: null,
     status: 'up-to-date',
     latestFile: null,

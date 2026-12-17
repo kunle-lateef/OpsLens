@@ -48,12 +48,19 @@ function describeCounts(rows: EventCount[]): string {
     .join('\n');
 }
 
+/**
+ * Writes a weekly report. `period` defaults to the 7 days ending now;
+ * Reports passes an earlier week when the last 7 days have no records, so
+ * a workspace whose data stopped can still get a report on its last week
+ * with data (UX audit item 4).
+ */
 export async function generateWeeklyReport(
   organizationId: string,
   userId: string | null,
+  period?: { start: Date; end: Date },
 ): Promise<string> {
-  const periodEnd = new Date();
-  const periodStart = new Date(periodEnd.getTime() - WEEK_MS);
+  const periodEnd = period?.end ?? new Date();
+  const periodStart = period?.start ?? new Date(periodEnd.getTime() - WEEK_MS);
   const previousPeriodStart = new Date(periodStart.getTime() - WEEK_MS);
 
   const countEvents = (gte: Date, lt: Date) =>

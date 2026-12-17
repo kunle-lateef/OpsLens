@@ -9,11 +9,17 @@ import { getSession } from '@/lib/auth';
 import { hasMinimumRole } from '@/lib/authz';
 import { DATA_IMPORT_STATUS_LABEL } from '@/lib/data-import-labels';
 import { DATA_TYPES, WINDOW_DAYS, formatFileTime } from '@/lib/data-sources';
+import { STALE_AFTER_DAYS } from '@/lib/data-through';
 import { getRecentImports, getSourceSummaries } from '@/lib/data-sources-data';
 import { db } from '@/lib/db';
 
 // Data Sources (Figma "Data — Sources", 71:526): each kind of record, how
 // complete it is, and what to do about a gap — then the recent uploads.
+const getOrgTimeZone = (organizationId: string) =>
+  db.organization
+    .findUnique({ where: { id: organizationId }, select: { timezone: true } })
+    .then((o) => o?.timezone ?? 'UTC');
+
 export default async function DataPage() {
   const session = await getSession();
   const organizationId = session!.user.organizationId;
@@ -21,7 +27,9 @@ export default async function DataPage() {
   const now = new Date();
 
   const [sources, recent, organization] = await Promise.all([
-    getSourceSummaries(organizationId, now),
+    getOrgTimeZone(organizationId).then((tz) =>
+      getSourceSummaries(organizationId, now, tz),
+    ),
     getRecentImports(organizationId),
     db.organization.findUnique({
       where: { id: organizationId },
@@ -80,8 +88,10 @@ export default async function DataPage() {
             canImport={canImport}
           />
           <p className="-mt-(--space-4) text-(--color-text-tertiary) [font:var(--font-caption)]">
-            Completeness is the share of rows added in the last {WINDOW_DAYS}{' '}
-            days with each key field filled, shown for the weakest field.
+            Completeness is the share of rows added in the {WINDOW_DAYS} days up
+            to each type’s newest row with each key field filled, shown for the
+            weakest field. Records count as out of date after {STALE_AFTER_DAYS}{' '}
+            days.
           </p>
         </>
       )}

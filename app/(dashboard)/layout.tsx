@@ -2,7 +2,10 @@ import { redirect } from 'next/navigation';
 
 import { getSession } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { formatFreshness } from '@/lib/freshness';
+import { DATA_TYPES } from '@/lib/data-sources';
+import { freshnessLine, newestDataThrough } from '@/lib/data-through';
+import { getDataThroughByType, getLastImportAt } from '@/lib/data-through-data';
+import { formatToday } from '@/lib/freshness';
 import {
   countUnreadNotifications,
   listRecentNotifications,
@@ -26,10 +29,12 @@ export default async function DashboardLayout({
   }
   const { organizationId } = session.user;
 
+  const now = new Date();
   const [
     organization,
     openIssueCount,
-    latestImport,
+    dataThroughByType,
+    lastImportAt,
     notifications,
     unreadNotificationCount,
   ] = await Promise.all([
@@ -40,14 +45,14 @@ export default async function DashboardLayout({
     db.issue.count({
       where: { organizationId, status: { notIn: ['Resolved', 'Dismissed'] } },
     }),
-    db.dataImport.findFirst({
-      where: { organizationId, completedAt: { not: null } },
-      orderBy: { completedAt: 'desc' },
-      select: { completedAt: true },
-    }),
+    getDataThroughByType(organizationId, now),
+    getLastImportAt(organizationId),
     listRecentNotifications(organizationId),
     countUnreadNotifications(organizationId),
   ]);
+
+  const timeZone = organization?.timezone ?? 'UTC';
+  const through = newestDataThrough(dataThroughByType);
 
   return (
     <DashboardShell
@@ -55,15 +60,26 @@ export default async function DashboardLayout({
       isSample={organization?.isSample ?? false}
       roleName={session.user.roleName}
       userName={session.user.name ?? session.user.email ?? ''}
-      freshness={formatFreshness(
-        new Date(),
-        latestImport?.completedAt ?? null,
-        organization?.timezone ?? 'UTC',
-      )}
+      freshness={{
+        today: formatToday(now, timeZone),
+        line: freshnessLine({
+          now,
+          through,
+          lastImportAt,
+          timeZone,
+          sourceNoun: through
+            ? (DATA_TYPES.find((type) => type.key === through.source)
+                ?.nounOne ?? null)
+            : null,
+          // A sample workspace already has the sample-data band; it shows
+          // the date without a second amber warning.
+          warnWhenStale: !organization?.isSample,
+        }),
+      }}
       openIssueCount={openIssueCount}
       notifications={notifications}
       unreadNotificationCount={unreadNotificationCount}
-      timeZone={organization?.timezone ?? 'UTC'}
+      timeZone={timeZone}
     >
       {children}
       <Toaster />
