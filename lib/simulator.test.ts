@@ -84,10 +84,10 @@ describe('ceilingNote', () => {
     );
   });
 
-  it('says it plainly when delivery is the only part with data', () => {
-    expect(ceilingNote(deliveryOnly)).toBe(
-      'With every delivery on time, health would reach 100.',
-    );
+  it('gives no note when delivery is the only part with data', () => {
+    // Formula v2 shows no health score from fewer than 3 parts, so there's
+    // no ceiling to describe; the page explains why instead.
+    expect(ceilingNote(deliveryOnly)).toBeNull();
   });
 });
 

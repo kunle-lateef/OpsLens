@@ -24,6 +24,15 @@ describe('describeWeekChange', () => {
     expect(describeWeekChange(5, 0)).toBe('None last week');
     expect(describeWeekChange(0, 0)).toBe('None this week or last');
   });
+
+  it('names "the week before" when counting an earlier week', () => {
+    expect(describeWeekChange(142, 109, true)).toBe(
+      '109 the week before · +30%',
+    );
+    expect(describeWeekChange(0, 0, true)).toBe(
+      'None that week or the week before',
+    );
+  });
 });
 
 describe('describeHealthChange', () => {

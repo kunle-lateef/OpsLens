@@ -121,6 +121,9 @@ model Organization {
   usageQuota                  Int
   usageCount                  Int      @default(0)
   billingCycleStart           DateTime
+  /// A made-up demo workspace (set by prisma/seed.ts). Shows the "Sample
+  /// data" band and a Demo tag so its figures are never taken as real.
+  isSample                    Boolean  @default(false)
   createdAt                   DateTime @default(now())
   updatedAt                   DateTime @updatedAt
 

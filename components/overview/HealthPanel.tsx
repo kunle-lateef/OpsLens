@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 import { Sparkline } from '@/components/overview/Sparkline';
 import {
   describeHealthChange,
@@ -8,6 +10,7 @@ import { cn } from '@/lib/cn';
 import {
   HEALTH_COMPONENT_METHOD,
   HEALTH_SCORE_ALGORITHM_VERSION,
+  MIN_SCORED_COMPONENTS,
   type HealthComponentKey,
   type HealthScoreResult,
 } from '@/lib/health-score';
@@ -56,6 +59,12 @@ export function HealthPanel({
       ? null
       : describeHealthChange(history, now, timeZone);
   const trend = history.map((point) => point.overall);
+  const componentKeys = Object.keys(
+    healthScore.components,
+  ) as HealthComponentKey[];
+  const scoredCount = componentKeys.filter(
+    (key) => healthScore.components[key].score !== null,
+  ).length;
 
   return (
     <section
@@ -78,7 +87,7 @@ export function HealthPanel({
         </span>
         {healthScore.overall === null ? (
           <span className="text-(--color-text-secondary) [font:var(--font-label-md)]">
-            Not enough data to score yet
+            Not enough data yet
           </span>
         ) : (
           change && (
@@ -92,7 +101,25 @@ export function HealthPanel({
         )}
       </div>
 
-      {trend.length >= 2 && (
+      {healthScore.overall === null && (
+        <div className="flex flex-col gap-(--space-1) text-(--color-text-secondary) [font:var(--font-caption)]">
+          <p>
+            {scoredCount} of {componentKeys.length} areas have data. The score
+            shows once {MIN_SCORED_COMPONENTS} do. Each area still shows its own
+            number below.
+          </p>
+          <Link
+            href="/data"
+            className="self-start text-(--color-brand-accent) [font:var(--font-label-md)] hover:underline focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
+          >
+            Upload data →
+          </Link>
+        </div>
+      )}
+
+      {/* A partial score has no line: earlier points may come from a
+          different mix of areas, so they wouldn't compare. */}
+      {healthScore.overall !== null && trend.length >= 2 && (
         <Sparkline
           points={trend}
           width={320}
@@ -103,31 +130,29 @@ export function HealthPanel({
       )}
 
       <dl className="flex flex-col pt-(--space-1)">
-        {(Object.keys(healthScore.components) as HealthComponentKey[]).map(
-          (key) => {
-            const { score } = healthScore.components[key];
-            return (
-              <div
-                key={key}
-                className="flex items-center justify-between gap-(--space-2) border-t border-(--color-border-subtle) py-(--space-2)"
+        {componentKeys.map((key) => {
+          const { score } = healthScore.components[key];
+          return (
+            <div
+              key={key}
+              className="flex items-center justify-between gap-(--space-2) border-t border-(--color-border-subtle) py-(--space-2)"
+            >
+              <dt className="text-(--color-text-secondary) [font:var(--font-body)]">
+                {COMPONENT_LABEL[key]}
+              </dt>
+              <dd
+                className={cn(
+                  'tabular-nums',
+                  score === null
+                    ? 'text-(--color-text-tertiary) [font:var(--font-caption)]'
+                    : 'text-(--color-text-primary) [font:var(--font-mono-label)]',
+                )}
               >
-                <dt className="text-(--color-text-secondary) [font:var(--font-body)]">
-                  {COMPONENT_LABEL[key]}
-                </dt>
-                <dd
-                  className={cn(
-                    'tabular-nums',
-                    score === null
-                      ? 'text-(--color-text-tertiary) [font:var(--font-caption)]'
-                      : 'text-(--color-text-primary) [font:var(--font-mono-label)]',
-                  )}
-                >
-                  {score ?? 'No data'}
-                </dd>
-              </div>
-            );
-          },
-        )}
+                {score ?? 'No data'}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
 
       <details className="group">
@@ -143,8 +168,9 @@ export function HealthPanel({
         <div className="flex flex-col gap-(--space-2) pt-(--space-3) text-(--color-text-secondary) [font:var(--font-caption)]">
           <p>
             Each part covers the last 30 days. The score is the average of the
-            parts that have data, each weighted equally (formula version{' '}
-            {HEALTH_SCORE_ALGORITHM_VERSION}).
+            parts that have data, each weighted equally. There&rsquo;s no score
+            until at least {MIN_SCORED_COMPONENTS} parts have data (formula
+            version {HEALTH_SCORE_ALGORITHM_VERSION}).
           </p>
           <dl className="flex flex-col gap-(--space-1)">
             {(Object.keys(HEALTH_COMPONENT_METHOD) as HealthComponentKey[]).map(

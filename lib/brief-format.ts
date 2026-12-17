@@ -3,14 +3,23 @@
 // number can be tested without one.
 
 /** "109 last week · +30%" style comparison for a this-week vs last-week count. */
-export function describeWeekChange(thisWeek: number, lastWeek: number): string {
+export function describeWeekChange(
+  thisWeek: number,
+  lastWeek: number,
+  /** True when the figure counts an earlier week, not the current one. */
+  earlierWeek = false,
+): string {
+  const previous = earlierWeek ? 'the week before' : 'last week';
   if (lastWeek === 0) {
-    return thisWeek === 0 ? 'None this week or last' : 'None last week';
+    if (thisWeek !== 0) return `None ${previous}`;
+    return earlierWeek
+      ? 'None that week or the week before'
+      : 'None this week or last';
   }
-  if (thisWeek === lastWeek) return `${lastWeek} last week · no change`;
+  if (thisWeek === lastWeek) return `${lastWeek} ${previous} · no change`;
   const percent = Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
   const sign = percent > 0 ? '+' : '−';
-  return `${lastWeek} last week · ${sign}${Math.abs(percent)}%`;
+  return `${lastWeek} ${previous} · ${sign}${Math.abs(percent)}%`;
 }
 
 export type HealthPoint = { overall: number; capturedAt: Date };

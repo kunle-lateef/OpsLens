@@ -7,6 +7,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { signOut } from 'next-auth/react';
 
 import { NAV_ITEMS, type NavItem } from '@/components/dashboard/NavSidebar';
+import { DemoTag } from '@/components/dashboard/SampleData';
 import { ThemeToggle } from '@/components/dashboard/ThemeToggle';
 import {
   AlertCircle,
@@ -46,11 +47,13 @@ const SHEET_ROW_CLASSES =
 
 export function MobileTabBar({
   organizationName,
+  isSample = false,
   roleName,
   userName,
   className,
 }: {
   organizationName: string;
+  isSample?: boolean;
   roleName: string;
   userName: string;
   className?: string;
@@ -112,9 +115,12 @@ export function MobileTabBar({
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] translate-y-4 flex-col gap-(--space-2) overflow-y-auto rounded-t-(--radius-lg) border-t border-(--color-border-strong) bg-(--color-surface-elevated) px-(--space-3) pt-(--space-3) pb-[calc(var(--space-4)+env(safe-area-inset-bottom))] opacity-0 shadow-lg transition-[opacity,transform] duration-150 ease-out focus-visible:outline-none data-[state=open]:translate-y-0 data-[state=open]:opacity-100 motion-reduce:transition-none">
             <div className="flex items-start gap-(--space-2) px-(--space-3)">
               <div className="flex min-w-0 flex-1 flex-col">
-                <DialogPrimitive.Title className="truncate text-(--color-text-primary) [font:var(--font-h3)]">
-                  {organizationName}
-                </DialogPrimitive.Title>
+                <div className="flex min-w-0 items-center gap-(--space-2)">
+                  <DialogPrimitive.Title className="truncate text-(--color-text-primary) [font:var(--font-h3)]">
+                    {organizationName}
+                  </DialogPrimitive.Title>
+                  {isSample && <DemoTag />}
+                </div>
                 <DialogPrimitive.Description className="text-(--color-text-tertiary) [font:var(--font-caption)]">
                   {userName} · {roleName}
                 </DialogPrimitive.Description>

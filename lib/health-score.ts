@@ -6,7 +6,14 @@ import { db } from '@/lib/db';
 // changes so a v1 score and a v2 score are never silently treated as
 // comparable — see lib/health-score.test.ts for the exact behavior this
 // version locks in.
-export const HEALTH_SCORE_ALGORITHM_VERSION = 1;
+//
+// v2: no overall score until MIN_SCORED_COMPONENTS parts have data. Under
+// v1 a single part could stand in for the whole business (one area at 100
+// read as "health 100"). Scores from three or more parts are unchanged.
+export const HEALTH_SCORE_ALGORITHM_VERSION = 2;
+
+/** How many of the five parts need data before an overall score is shown. */
+export const MIN_SCORED_COMPONENTS = 3;
 
 // Configurable in the architecture, not hardcoded inline wherever the score
 // is displayed — see architecture.md's Deterministic Scores section. Equal
@@ -93,7 +100,7 @@ export function calculateHealthScore(
     (key) => components[key].score !== null,
   );
 
-  if (available.length === 0) {
+  if (available.length < MIN_SCORED_COMPONENTS) {
     return {
       overall: null,
       algorithmVersion: HEALTH_SCORE_ALGORITHM_VERSION,

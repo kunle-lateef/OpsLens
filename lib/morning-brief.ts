@@ -4,6 +4,12 @@ import type {
   IssueStatus,
 } from '@prisma/client';
 
+import {
+  previousWindow,
+  startOfDayInZone,
+  weekEndingOn,
+  type BriefWindow,
+} from '@/lib/brief-window';
 import { db } from '@/lib/db';
 import {
   getHealthScoreHistory,
@@ -12,7 +18,6 @@ import {
 } from '@/lib/health-score';
 import type { EvidenceItem } from '@/components/issues/EvidencePanel';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const CLOSED_STATUSES: IssueStatus[] = ['Resolved', 'Dismissed'];
 export const RANKED_ISSUE_LIMIT = 5;
 const RECOMMENDATION_EVIDENCE_LIMIT = 3;
@@ -27,8 +32,22 @@ export type BriefIssue = {
 };
 
 export type KeyFigures = {
+  /** The days the late-deliveries figure counts. */
+  window: BriefWindow;
   /** Null when the organization has never imported a delivery. */
-  lateDeliveries: { thisWeek: number; lastWeek: number } | null;
+  lateDeliveries: {
+    thisWeek: number;
+    lastWeek: number;
+    /** Deliveries dispatched, due or delivered inside the window. */
+    deliveriesInWindow: number;
+    /** The latest dispatch, due or delivered date on any delivery. */
+    lastDeliveryAt: Date | null;
+    /**
+     * The 7 days ending on lastDeliveryAt's day — offered when the window
+     * has no deliveries, so an old import doesn't read as "0 late".
+     */
+    lastActiveWeek: BriefWindow | null;
+  } | null;
   /** Null when the organization has no inventory rows. */
   stock: { atZero: number; belowReorder: number } | null;
   overdueInvoices: {
@@ -73,14 +92,16 @@ export type MorningBriefData = {
  */
 export async function getMorningBriefData(
   organizationId: string,
+  { window, timeZone }: { window: BriefWindow; timeZone: string },
 ): Promise<MorningBriefData> {
-  const now = Date.now();
-  const weekAgo = new Date(now - 7 * DAY_MS);
-  const twoWeeksAgo = new Date(now - 14 * DAY_MS);
+  const before = previousWindow(window, timeZone);
+  const inWindow = { gte: window.start, lt: window.end };
 
   const [
     healthScore,
     deliveryCount,
+    deliveriesInWindow,
+    deliveryDates,
     lateThisWeek,
     lateLastWeek,
     inventoryCount,
@@ -94,20 +115,34 @@ export async function getMorningBriefData(
   ] = await Promise.all([
     recomputeHealthScore(organizationId),
     db.delivery.count({ where: { organizationId } }),
+    db.delivery.count({
+      where: {
+        organizationId,
+        OR: [
+          { dispatchedAt: inWindow },
+          { expectedAt: inWindow },
+          { deliveredAt: inWindow },
+        ],
+      },
+    }),
+    db.delivery.aggregate({
+      where: { organizationId },
+      _max: { dispatchedAt: true, expectedAt: true, deliveredAt: true },
+    }),
     // Same definition the Delivery health part uses (DELIVERY_DELAYED
     // events), so the two never disagree on what "late" means.
     db.operationalEvent.count({
       where: {
         organizationId,
         type: 'DELIVERY_DELAYED',
-        timestamp: { gte: weekAgo },
+        timestamp: inWindow,
       },
     }),
     db.operationalEvent.count({
       where: {
         organizationId,
         type: 'DELIVERY_DELAYED',
-        timestamp: { gte: twoWeeksAgo, lt: weekAgo },
+        timestamp: { gte: before.start, lt: before.end },
       },
     }),
     db.inventoryItem.count({ where: { organizationId } }),
@@ -204,14 +239,37 @@ export async function getMorningBriefData(
 
   const leadIssue = rankedIssues[0];
 
+  const latestDates = [
+    deliveryDates._max.dispatchedAt,
+    deliveryDates._max.expectedAt,
+    deliveryDates._max.deliveredAt,
+  ].filter((date): date is Date => date !== null);
+  const lastDeliveryAt =
+    latestDates.length === 0
+      ? null
+      : new Date(Math.max(...latestDates.map((date) => date.getTime())));
+  const lastActiveWeek =
+    deliveriesInWindow === 0 &&
+    lastDeliveryAt &&
+    lastDeliveryAt < startOfDayInZone(window.start, timeZone)
+      ? weekEndingOn(lastDeliveryAt, timeZone)
+      : null;
+
   return {
     healthScore,
     healthHistory,
     keyFigures: {
+      window,
       lateDeliveries:
         deliveryCount === 0
           ? null
-          : { thisWeek: lateThisWeek, lastWeek: lateLastWeek },
+          : {
+              thisWeek: lateThisWeek,
+              lastWeek: lateLastWeek,
+              deliveriesInWindow,
+              lastDeliveryAt,
+              lastActiveWeek,
+            },
       stock:
         inventoryCount === 0
           ? null
