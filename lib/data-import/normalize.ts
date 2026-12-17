@@ -174,7 +174,46 @@ export type EventCreateData = {
   // safe, grouping by "happened around the same time" is not — see
   // db-migration-runner/SKILL.md's OperationalEvent.groupKey note.
   groupKey?: string;
+  /** The CSV data row this event came from (1 = first row after the header). */
+  sourceRow?: number;
 };
+
+/** A row the import leaves out, and why — shown before and after import. */
+export type SkippedRow = { row: number; reason: string };
+
+/**
+ * Values that were in the file but couldn't be read as a date or a number,
+ * per target field. Their rows still import, with that value left blank.
+ */
+export type UnreadableValues = Record<
+  string,
+  { count: number; example: string }
+>;
+
+const DATE_FIELDS = new Set([
+  'orderedAt',
+  'expectedDeliveryAt',
+  'dispatchedAt',
+  'deliveredAt',
+  'dueAt',
+  'paidAt',
+]);
+const NUMBER_FIELDS = new Set(['totalAmount', 'amount']);
+
+/** Mapped values in a row that toDate / toDecimal would drop. */
+function unreadableIn(row: Record<string, string>, mappings: Mapping[]) {
+  const found: { key: string; value: string }[] = [];
+  for (const m of mappings) {
+    const value = row[m.sourceField]?.trim();
+    if (!value) continue;
+    if (DATE_FIELDS.has(m.field) && toDate(value) === undefined) {
+      found.push({ key: `${m.entity}.${m.field}`, value });
+    } else if (NUMBER_FIELDS.has(m.field) && toDecimal(value) === undefined) {
+      found.push({ key: `${m.entity}.${m.field}`, value });
+    }
+  }
+  return found;
+}
 
 export type NormalizationPlan = {
   customersToCreate: CustomerCreateData[];
@@ -189,6 +228,11 @@ export type NormalizationPlan = {
   imported: number;
   rejected: number;
   errors: string[];
+  /** Every skipped row, uncapped (errors keeps the first 20 as text). */
+  skippedRows: SkippedRow[];
+  unreadable: UnreadableValues;
+  /** Imported rows whose order was already in OpsLens before this import. */
+  rowsOnExistingOrders: number;
 };
 
 // --- Per-entity resolution/build steps -------------------------------
@@ -252,7 +296,10 @@ function resolveNamedEntity(
   existingIdByName: Map<string, string>,
   seen: Map<string, string>,
   generateId: () => string,
-): { id?: string; create?: { id: string; organizationId: string; name: string } } {
+): {
+  id?: string;
+  create?: { id: string; organizationId: string; name: string };
+} {
   if (!name) return {};
   const seenId = seen.get(name);
   if (seenId) return { id: seenId };
@@ -534,8 +581,12 @@ export function planNormalization(
   let imported = 0;
   let rejected = 0;
   const errors: string[] = [];
+  const skippedRows: SkippedRow[] = [];
+  const unreadable: UnreadableValues = {};
+  let rowsOnExistingOrders = 0;
 
   for (const [index, row] of rows.entries()) {
+    const eventsBefore = eventsToCreate.length;
     try {
       const customerFields = extractFields(row, mappings, 'Customer');
       const orderFields = extractFields(row, mappings, 'Order');
@@ -620,7 +671,13 @@ export function planNormalization(
 
       const cancelledEvent = buildOrderCancelledEvent(
         orderFields,
-        { organizationId, orderId, orderedAt: orderData.orderedAt, now, dataImportId },
+        {
+          organizationId,
+          orderId,
+          orderedAt: orderData.orderedAt,
+          now,
+          dataImportId,
+        },
         generateId,
       );
       if (cancelledEvent) eventsToCreate.push(cancelledEvent);
@@ -647,16 +704,33 @@ export function planNormalization(
       if (complaint) complaintsToCreate.push(complaint);
       if (complaintEvent) eventsToCreate.push(complaintEvent);
 
+      for (let i = eventsBefore; i < eventsToCreate.length; i += 1) {
+        eventsToCreate[i].sourceRow = index + 1;
+      }
+      if (
+        orderData.externalId &&
+        existing.orderIdByExternalId.get(orderData.externalId) === orderId
+      ) {
+        rowsOnExistingOrders += 1;
+      }
+      for (const { key, value } of unreadableIn(row, mappings)) {
+        const entry = (unreadable[key] ??= { count: 0, example: value });
+        entry.count += 1;
+      }
       imported += 1;
     } catch (error) {
       rejected += 1;
-      if (errors.length < 20) {
-        errors.push(
-          error instanceof Error
-            ? error.message
-            : `Row ${index + 1}: could not be imported.`,
-        );
-      }
+      // Anything thrown after an event was planned mustn't leave it behind.
+      eventsToCreate.length = eventsBefore;
+      const message =
+        error instanceof Error
+          ? error.message
+          : `Row ${index + 1}: could not be imported.`;
+      skippedRows.push({
+        row: index + 1,
+        reason: message.replace(/^Row \d+:\s*/, ''),
+      });
+      if (errors.length < 20) errors.push(message);
     }
   }
 
@@ -676,5 +750,8 @@ export function planNormalization(
     imported,
     rejected,
     errors,
+    skippedRows,
+    unreadable,
+    rowsOnExistingOrders,
   };
 }

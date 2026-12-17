@@ -51,6 +51,8 @@ type Event = {
   timestamp: Date;
   value: number | null;
   sourceId: string | null;
+  /** The CSV data row it came from (UX audit item 6); null before that. */
+  sourceRow: number | null;
 };
 
 const pluralise = (n: number, one: string, many: string) =>
@@ -80,6 +82,7 @@ export async function getEvidenceRecords(
               timestamp: true,
               value: true,
               sourceId: true,
+              sourceRow: true,
             },
           },
         },
@@ -224,7 +227,7 @@ async function recordRows(
   const order = byId(orders);
   const day = (d: Date | null) => (d ? formatDay(d, timeZone) : 'not recorded');
 
-  return events.map((event): RecordRow => {
+  const rows = events.map((event): RecordRow => {
     const key = event.id;
     const when = formatDay(event.timestamp, timeZone);
     switch (event.entityType) {
@@ -339,6 +342,16 @@ async function recordRows(
       detail: `${event.entityType} · ${when}`,
       flag: null,
     };
+  });
+  // Where in its file each record came from, when the import recorded it.
+  return rows.map((row, i) => {
+    const sourceRow = events[i].sourceRow;
+    return sourceRow
+      ? {
+          ...row,
+          detail: `${row.detail} · row ${sourceRow.toLocaleString('en-GB')}`,
+        }
+      : row;
   });
 }
 

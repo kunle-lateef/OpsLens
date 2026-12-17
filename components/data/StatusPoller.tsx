@@ -8,6 +8,8 @@ const TERMINAL_STATUSES = new Set([
   'PartiallyCompleted',
   'Failed',
   'MappingPending',
+  'ReadyToImport',
+  'Cancelled',
 ]);
 
 // Polls the server component's data by refreshing the route — see

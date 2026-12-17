@@ -52,10 +52,12 @@ export const DATA_IMPORT_STATUSES = [
   'Uploaded',
   'Validating',
   'MappingPending',
+  'ReadyToImport',
   'Processing',
   'Completed',
   'PartiallyCompleted',
   'Failed',
+  'Cancelled',
 ] as const;
 
 export type DataImportStatus = (typeof DATA_IMPORT_STATUSES)[number];

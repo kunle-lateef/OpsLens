@@ -21,6 +21,8 @@ export type ReviewMapping = {
   confidence: number | null;
   sampleValues: string[];
   emptyCount: number | null;
+  /** Already confirmed, e.g. when coming back from the review step. */
+  confirmedByUser?: boolean;
 };
 
 export type MappingGroup = 'matched' | 'check' | 'unmapped';
