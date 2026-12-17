@@ -253,14 +253,16 @@ export function AskView({
       )}
 
       {state.phase !== 'idle' && (
-        <>
+        // On phones the follow-up composer stays pinned above the tab bar
+        // while the answer scrolls (Figma 288:602).
+        <div className="flex flex-col gap-(--space-2) max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-(--space-6) max-md:-mb-(--space-6) max-md:border-t max-md:border-(--color-border-subtle) max-md:bg-(--color-surface-base) max-md:px-(--space-4) max-md:py-(--space-3)">
           <Composer
             placeholder="Ask another question"
             disabled={busy}
             onSubmit={ask}
           />
           {footnote}
-        </>
+        </div>
       )}
     </div>
   );

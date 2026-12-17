@@ -1,8 +1,10 @@
+import { DemoTag } from '@/components/dashboard/SampleData';
 import { cn } from '@/lib/cn';
 
 type OrgSwitcherProps = {
   organizationName: string;
   roleName: string;
+  isSample?: boolean;
   className?: string;
 };
 
@@ -15,6 +17,7 @@ type OrgSwitcherProps = {
 export function OrgSwitcher({
   organizationName,
   roleName,
+  isSample = false,
   className,
 }: OrgSwitcherProps) {
   const initial = organizationName.trim().charAt(0).toUpperCase() || 'O';
@@ -39,8 +42,11 @@ export function OrgSwitcher({
         >
           {organizationName}
         </span>
-        <span className="truncate text-(--color-text-tertiary) [font:var(--font-caption)]">
-          {roleName}
+        <span className="flex min-w-0 items-center gap-(--space-1-5)">
+          <span className="truncate text-(--color-text-tertiary) [font:var(--font-caption)]">
+            {roleName}
+          </span>
+          {isSample && <DemoTag />}
         </span>
       </div>
     </div>

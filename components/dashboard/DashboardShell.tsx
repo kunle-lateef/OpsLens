@@ -6,11 +6,14 @@ import { MobileTabBar } from '@/components/dashboard/MobileTabBar';
 import { NavSidebar } from '@/components/dashboard/NavSidebar';
 import { NotificationBell } from '@/components/dashboard/NotificationBell';
 import { OrgSwitcher } from '@/components/dashboard/OrgSwitcher';
+import { SampleDataBanner } from '@/components/dashboard/SampleData';
 import { Topbar } from '@/components/dashboard/Topbar';
 import { UserMenu } from '@/components/dashboard/UserMenu';
 
 type DashboardShellProps = {
   organizationName: string;
+  /** A made-up demo workspace: shows the sample-data band and Demo tag. */
+  isSample: boolean;
   roleName: string;
   userName: string;
   freshness: string;
@@ -27,6 +30,7 @@ type DashboardShellProps = {
 // Brief, Issues, Ask and More, which lists every other page.
 export function DashboardShell({
   organizationName,
+  isSample,
   roleName,
   userName,
   freshness,
@@ -38,7 +42,11 @@ export function DashboardShell({
 }: DashboardShellProps) {
   const sidebarContent = (
     <>
-      <OrgSwitcher organizationName={organizationName} roleName={roleName} />
+      <OrgSwitcher
+        organizationName={organizationName}
+        roleName={roleName}
+        isSample={isSample}
+      />
       <NavSidebar openIssueCount={openIssueCount} />
       <UserMenu userName={userName} />
     </>
@@ -64,6 +72,7 @@ export function DashboardShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {isSample && <SampleDataBanner />}
         <Topbar
           className="hidden md:flex"
           freshness={freshness}
@@ -79,6 +88,7 @@ export function DashboardShell({
       <MobileTabBar
         className="md:hidden"
         organizationName={organizationName}
+        isSample={isSample}
         roleName={roleName}
         userName={userName}
       />

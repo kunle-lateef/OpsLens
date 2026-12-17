@@ -357,6 +357,13 @@ Figma `310:1828` (Workspace), `310:2098` (Members), `310:1782` (Usage), `310:238
 
 Figma page `16 · Mobile` (tab bar `215:400`). Below `md` the sidebar is replaced by a slim top bar (data freshness and the notifications bell) and a bottom tab bar: **Brief**, **Issues**, **Ask** — the design's three tabs — plus **More** (developer-approved), which opens a bottom sheet with every other sidebar page (Timeline, Departments, Reports, Simulator, Data, Settings), the theme switch and Sign out. The bar shows on every page and is never hidden; More is lit on the pages it lists. Tabs are 22px icons over caption labels, primary text when active and tertiary otherwise, at least 44px tall, with the safe-area inset added below. The More sheet's list comes from `NAV_ITEMS` in `NavSidebar.tsx`, so a new sidebar page appears there without a second list to keep in step. The design's "‹ Brief" back headers on secondary pages aren't used: the tab bar already gets you back.
 
+**Mobile page details** (same Figma page):
+- **Issue Detail** (`215:503`): the pending suggestion's **Reject / Modify / Accept** sit in a bar pinned to the bottom of the scrolling page, above the tab bar, with a one-line "Suggested: …" so you know what you're deciding on. Dismiss stays in the Decision section, whose own Accept/Modify/Reject are hidden on phones. The bar and the card share `useRecommendationDecision`.
+- **Ask** (`288:602`): once a question is asked, the "Ask another question" composer and its footnote stay pinned above the tab bar while the answer scrolls.
+- **Ask about this issue** (`288:713`): a bottom sheet (85% of the screen, rounded top, a grab handle) with the issue dimmed behind it. It stays non-modal, and the dim layer doesn't take taps. From `sm` up it's the 440px side panel.
+- **Settings** (`313:562`): `/settings` is a list of sections with a one-line summary each (workspace name and time zone, member count, imports used, and so on), then Sign out and "Signed in as …". Each section page shows "‹ Settings" instead of the sub-nav. From `md` up `/settings` still shows Workspace beside the sub-nav. The Notifications row waits for notification preferences.
+- **Reports** week chips already scroll sideways on phones. Every page was checked at 390px for anything wider than the screen.
+
 ## Iconography
 
 Hugeicons (stroke rounded), the one icon set used end-to-end, imported only through `components/ui/icons.tsx` — the Figma icon sheet is the mapping source for which glyph stands for what. Feature code imports the named export from `icons.tsx` (`AlertTriangle`, `FileText`, …), never from `@hugeicons/*` directly. Icons always carry an accessible label via `aria-label` or adjacent visible text; never rely on an icon alone to convey severity or status.

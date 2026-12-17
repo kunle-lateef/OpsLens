@@ -11,6 +11,7 @@ import { RankedIssues } from '@/components/overview/RankedIssues';
 import { track } from '@/lib/analytics';
 import { getSession } from '@/lib/auth';
 import { formatBriefDate, formatDetected } from '@/lib/brief-format';
+import { currentWindow, parseWeekParam } from '@/lib/brief-window';
 import { db } from '@/lib/db';
 import { getMorningBriefData } from '@/lib/morning-brief';
 
@@ -19,12 +20,16 @@ import { getMorningBriefData } from '@/lib/morning-brief';
 // ranked issues, and the health score in the margin. Server-rendered per
 // architecture.md's Rendering Rules. The page title lives in the top bar,
 // so the lead's headline is this page's h1.
-export default async function OverviewPage() {
+export default async function OverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ week?: string | string[] }>;
+}) {
   const session = await getSession();
   const organizationId = session!.user.organizationId;
 
-  const [brief, organization] = await Promise.all([
-    getMorningBriefData(organizationId),
+  const [{ week }, organization] = await Promise.all([
+    searchParams,
     db.organization.findUnique({
       where: { id: organizationId },
       select: { timezone: true },
@@ -32,6 +37,21 @@ export default async function OverviewPage() {
   ]);
   const timeZone = organization?.timezone ?? 'UTC';
   const now = new Date();
+  // ?week=YYYY-MM-DD shows an earlier 7 days (the "last week with
+  // deliveries" link); anything invalid falls back to the current window.
+  const window =
+    parseWeekParam(
+      typeof week === 'string' ? week : undefined,
+      now,
+      timeZone,
+    ) ?? currentWindow(now, timeZone);
+  const brief = await getMorningBriefData(organizationId, {
+    window,
+    timeZone,
+  });
+  const hasAnyData = Object.values(brief.healthScore.components).some(
+    (component) => component.score !== null,
+  );
 
   track('morning_brief_viewed', { organizationId });
 
@@ -40,10 +60,11 @@ export default async function OverviewPage() {
   return (
     <div className="flex flex-col gap-(--space-10) xl:flex-row xl:items-start xl:gap-(--space-16)">
       <div className="flex max-w-3xl min-w-0 flex-1 flex-col gap-(--space-7)">
-        {/* First run: no score means not enough real data yet, which is the
+        {/* First run: no area of the score has any data, which is the
             signal this is a new, empty organization. Say where to start
-            rather than showing a page of quiet zeros. */}
-        {brief.healthScore.overall === null && (
+            rather than showing a page of quiet zeros. (A partial score —
+            some areas but not enough — is explained in the health panel.) */}
+        {!hasAnyData && (
           <EmptyState
             icon={Database}
             title="Get your first Health Score"
@@ -69,7 +90,11 @@ export default async function OverviewPage() {
           >
             {lead ? lead.title : 'No open issues this morning.'}
           </h1>
-          <KeyFigures figures={brief.keyFigures} />
+          <KeyFigures
+            figures={brief.keyFigures}
+            now={now}
+            timeZone={timeZone}
+          />
           {lead && (
             <>
               <p className="text-(length:--font-desktop-body-regular-size) leading-(--font-desktop-body-regular-line-height) text-(--color-text-secondary)">

@@ -10,6 +10,7 @@ import {
   calculateHealthScore,
   getHealthScoreInputs,
   HEALTH_SCORE_ALGORITHM_VERSION,
+  MIN_SCORED_COMPONENTS,
 } from '@/lib/health-score';
 
 // Scenario Simulator — foundation only, per AGENTS.md's Should-Have scope
@@ -30,6 +31,19 @@ export default async function SimulatorPage() {
             icon={SlidersHorizontal}
             title="No deliveries in the last 30 days"
             description="The simulator changes delayed deliveries, so it needs delivery records to work from. Import deliveries to try it."
+            action={
+              <Link href="/data" className={buttonVariants({ size: 'sm' })}>
+                Import data
+              </Link>
+            }
+          />
+        ) : observed.overall === null ? (
+          // Cutting delays never adds a part with data, so with too few parts
+          // every row would be blank. Say why rather than show an empty table.
+          <EmptyState
+            icon={SlidersHorizontal}
+            title="Not enough data for a health score yet"
+            description={`The simulator shows how health would change, and health needs data in ${MIN_SCORED_COMPONENTS} of its 5 areas. Import inventory, orders, invoices or complaints to try it.`}
             action={
               <Link href="/data" className={buttonVariants({ size: 'sm' })}>
                 Import data

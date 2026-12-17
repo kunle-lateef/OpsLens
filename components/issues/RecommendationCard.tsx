@@ -44,6 +44,37 @@ const STATUS_LABEL: Record<RecommendationData['status'], string> = {
   Completed: 'Completed',
 };
 
+export type Decision = 'Accepted' | 'Rejected' | 'Modified' | 'Dismissed';
+
+/**
+ * Records a decision on a recommendation, shared by the card and Issue
+ * Detail's mobile decision bar so both behave the same. The server enforces
+ * that a decided recommendation can't be decided again.
+ */
+export function useRecommendationDecision(recommendationId: string) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function decide(decision: Decision) {
+    setError(null);
+    startTransition(async () => {
+      const result = await decideOnRecommendation({
+        recommendationId,
+        decision,
+      });
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
+      toast.success(DECISION_TOAST[decision]);
+      router.refresh();
+    });
+  }
+
+  return { decide, isPending, error };
+}
+
 /**
  * A recommendation supports a human decision — it never applies itself.
  * Once decided, the decision is immutable historical fact (enforced
@@ -69,27 +100,9 @@ export function RecommendationCard({
   decidedNote?: string;
   className?: string;
 }) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  function decide(
-    decision: 'Accepted' | 'Rejected' | 'Modified' | 'Dismissed',
-  ) {
-    setError(null);
-    startTransition(async () => {
-      const result = await decideOnRecommendation({
-        recommendationId: recommendation.id,
-        decision,
-      });
-      if (!result.ok) {
-        setError(result.error.message);
-        return;
-      }
-      toast.success(DECISION_TOAST[decision]);
-      router.refresh();
-    });
-  }
+  const { decide, isPending, error } = useRecommendationDecision(
+    recommendation.id,
+  );
 
   const isDecided = recommendation.status !== 'Pending';
 
@@ -211,6 +224,7 @@ export function RecommendationCard({
               size="sm"
               disabled={isPending}
               onClick={() => decide('Accepted')}
+              className={cn(isDecision && 'max-md:hidden')}
             >
               Accept
             </Button>
@@ -219,6 +233,7 @@ export function RecommendationCard({
               variant="secondary"
               disabled={isPending}
               onClick={() => decide('Modified')}
+              className={cn(isDecision && 'max-md:hidden')}
             >
               Modify
             </Button>
@@ -227,6 +242,7 @@ export function RecommendationCard({
               variant="ghost"
               disabled={isPending}
               onClick={() => decide('Rejected')}
+              className={cn(isDecision && 'max-md:hidden')}
             >
               Reject
             </Button>
@@ -243,6 +259,12 @@ export function RecommendationCard({
           {isPlain && (
             <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">
               Each choice records your decision. OpsLens doesn’t act on it.
+              {isDecision && (
+                <span className="md:hidden">
+                  {' '}
+                  Accept, Modify and Reject are in the bar at the bottom.
+                </span>
+              )}
             </p>
           )}
           {error && (

@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { MIN_SCORED_COMPONENTS } from '@/lib/health-score';
+
 const KICKER =
   'text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]';
 
@@ -88,7 +90,7 @@ export function SimulatorRail({
           </li>
           <li>
             · Health is the average of the parts that have data, each worth the
-            same.
+            same. It needs at least {MIN_SCORED_COMPONENTS} parts with data.
           </li>
           <li>
             · The simulator reruns that same formula with your change. Nothing

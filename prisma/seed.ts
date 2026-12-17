@@ -24,8 +24,11 @@ async function main() {
 
   const organization = await db.organization.create({
     data: {
-      name: 'Acme Commerce (Demo)',
+      name: 'Acme Commerce',
       slug: 'acme-commerce-demo',
+      // Labels the workspace as sample data across the app — see the
+      // Organization.isSample note in db-migration-runner/SKILL.md.
+      isSample: true,
       industry: 'E-commerce & Logistics',
       timezone: 'UTC',
       usageQuota: 10,

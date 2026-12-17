@@ -17,6 +17,7 @@ Field types below are illustrative, not binding to a specific Postgres type — 
 | usageQuota | included imports/pipeline runs per current billing cycle |
 | usageCount | imports/pipeline runs consumed in the current cycle (checksum-matched reuse does not increment this) |
 | billingCycleStart | anchor date for the rolling monthly quota window |
+| isSample | **Added with the Brief trust fixes (developer-approved, migration `20261217054306_add_organization_is_sample`).** True only for a made-up demo workspace — set by `prisma/seed.ts`; the migration also flags the already-seeded `acme-commerce-demo` row. Shows the non-dismissible "Sample data" band and a Demo tag. Not user-editable, so there's no Zod validator for it |
 | createdAt / updatedAt | |
 
 ### User

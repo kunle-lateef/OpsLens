@@ -35,7 +35,7 @@ export default async function DashboardLayout({
   ] = await Promise.all([
     db.organization.findUnique({
       where: { id: organizationId },
-      select: { name: true, timezone: true },
+      select: { name: true, timezone: true, isSample: true },
     }),
     db.issue.count({
       where: { organizationId, status: { notIn: ['Resolved', 'Dismissed'] } },
@@ -52,6 +52,7 @@ export default async function DashboardLayout({
   return (
     <DashboardShell
       organizationName={organization?.name ?? 'OpsLens'}
+      isSample={organization?.isSample ?? false}
       roleName={session.user.roleName}
       userName={session.user.name ?? session.user.email ?? ''}
       freshness={formatFreshness(
