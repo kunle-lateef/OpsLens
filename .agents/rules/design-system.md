@@ -372,6 +372,10 @@ Figma page `16 · Mobile` (tab bar `215:400`). Below `md` the sidebar is replace
 - **Settings** (`313:562`): `/settings` is a list of sections with a one-line summary each (workspace name and time zone, member count, imports used, and so on), then Sign out and "Signed in as …". Each section page shows "‹ Settings" instead of the sub-nav. From `md` up `/settings` still shows Workspace beside the sub-nav. The Notifications row waits for notification preferences.
 - **Reports** week chips already scroll sideways on phones. Every page was checked at 390px for anything wider than the screen.
 
+## Search
+
+Figma `08 · Issues` (`348:476` results, `348:681` before typing). ⌘K / Ctrl+K, the top bar's Search field, or the phone top bar's search icon (beside the bell) open one dialog, centred from `md` and full-screen with a Cancel button below it. Before typing it lists **Recent** (the last 5 issues opened in this workspace, kept in the browser only), **Actions** (Upload a file for Analysts and up, Ask a question, Invite a teammate for admins) and **Pages** under the sidebar's own names. Once you type, Issues are searched on the server by plain text, never by a model: title, summary, likely cause, evidence and suggested next steps, open issues first, up to 8, each saying where it matched with the words around the match. The last row is always **Ask “…”**, which opens Ask with the words filled in and never sends them. Search never ends on a bare "Nothing found".
+
 ## Iconography
 
 Hugeicons (stroke rounded), the one icon set used end-to-end, imported only through `components/ui/icons.tsx` — the Figma icon sheet is the mapping source for which glyph stands for what. Feature code imports the named export from `icons.tsx` (`AlertTriangle`, `FileText`, …), never from `@hugeicons/*` directly. Icons always carry an accessible label via `aria-label` or adjacent visible text; never rely on an icon alone to convey severity or status.

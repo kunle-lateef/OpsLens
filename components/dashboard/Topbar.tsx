@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 
 import type { Notification } from '@prisma/client';
 
-import { CommandPalette } from '@/components/dashboard/CommandPalette';
+import { SearchButton } from '@/components/dashboard/CommandPalette';
 import {
   FreshnessLine,
   type Freshness,
@@ -65,7 +65,7 @@ export function Topbar({
         <FreshnessLine freshness={freshness} />
       </div>
       <div className="flex shrink-0 items-center gap-(--space-3)">
-        <CommandPalette />
+        <SearchButton variant="field" />
         <NotificationBell
           notifications={notifications}
           unreadCount={unreadNotificationCount}
