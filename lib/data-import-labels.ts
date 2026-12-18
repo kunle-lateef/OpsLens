@@ -7,10 +7,12 @@ export const DATA_IMPORT_STAGE_LABEL: Record<string, string> = {
   Uploaded: 'Uploaded — waiting to start',
   Validating: 'Validating file...',
   MappingPending: 'Waiting for you to confirm the column mapping',
+  ReadyToImport: 'Waiting for you to review and import',
   Processing: 'Importing records...',
   Completed: 'Completed',
   PartiallyCompleted: 'Completed with some rows rejected',
   Failed: 'Failed',
+  Cancelled: 'Cancelled before import',
 };
 
 // A shorter form for contexts (like a list row) where the full sentence
@@ -19,8 +21,10 @@ export const DATA_IMPORT_STATUS_LABEL: Record<string, string> = {
   Uploaded: 'Uploaded',
   Validating: 'Validating',
   MappingPending: 'Needs mapping',
+  ReadyToImport: 'Needs review',
   Processing: 'Processing',
   Completed: 'Completed',
   PartiallyCompleted: 'Partially completed',
   Failed: 'Failed',
+  Cancelled: 'Cancelled',
 };

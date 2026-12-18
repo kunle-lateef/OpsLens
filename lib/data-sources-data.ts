@@ -237,6 +237,7 @@ export type RecentImport = {
   status: string;
   createdAt: Date;
   recordsImported: number | null;
+  recordsRejected: number | null;
 };
 
 export function getRecentImports(organizationId: string, take = 10) {
@@ -250,6 +251,7 @@ export function getRecentImports(organizationId: string, take = 10) {
       status: true,
       createdAt: true,
       recordsImported: true,
+      recordsRejected: true,
     },
   });
 }

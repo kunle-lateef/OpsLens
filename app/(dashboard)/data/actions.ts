@@ -8,11 +8,10 @@ import { rateLimit } from '@/lib/rate-limit';
 import {
   createDataImportSchema,
   confirmMappingsSchema,
+  importDecisionSchema,
 } from '@/lib/validators/data-import';
-import {
-  ingestDataImportWorkflow,
-  mappingConfirmedHook,
-} from '@/lib/workflows';
+import { ingestDataImportWorkflow, importDecisionHook } from '@/lib/workflows';
+import { deleteBlob } from '@/lib/storage';
 import { track } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { ok, err, type ActionResult } from '@/lib/result';
@@ -64,6 +63,8 @@ export async function createDataImport(
   const organization = await db.organization.findUniqueOrThrow({
     where: { id: organizationId },
   });
+  // Checked here so a full month fails before the file is mapped, but only
+  // counted when the user presses Import (startImport, UX audit item 6).
   // A new monthly cycle starts with the first import after the last ended.
   const usage = await startNewCycleIfDue(organization, new Date());
   if (usage.used >= usage.quota) {
@@ -85,22 +86,16 @@ export async function createDataImport(
   });
 
   try {
-    const [dataImport] = await db.$transaction([
-      db.dataImport.create({
-        data: {
-          organizationId,
-          dataSourceId: dataSource.id,
-          fileName,
-          fileUrl: blobUrl,
-          checksum,
-          status: 'Uploaded',
-        },
-      }),
-      db.organization.update({
-        where: { id: organizationId },
-        data: { usageCount: { increment: 1 } },
-      }),
-    ]);
+    const dataImport = await db.dataImport.create({
+      data: {
+        organizationId,
+        dataSourceId: dataSource.id,
+        fileName,
+        fileUrl: blobUrl,
+        checksum,
+        status: 'Uploaded',
+      },
+    });
 
     await start(ingestDataImportWorkflow, [dataImport.id]);
 
@@ -168,12 +163,167 @@ export async function confirmMappings(
     ),
   );
 
+  // Nothing is written yet: the import waits for the review (UX audit
+  // item 6). The workflow stays on importDecisionHook until startImport or
+  // cancelImport resumes it.
+  await db.dataImport.update({
+    where: { id: dataImportId },
+    data: { status: 'ReadyToImport' },
+  });
+
   track('mapping_completed', {
     organizationId: dataImport.organizationId,
     dataImportId,
   });
-  await mappingConfirmedHook.resume(dataImportId, { confirmed: true });
 
   revalidatePath(`/data/${dataImportId}`);
+  return ok(null);
+}
+
+/** Loads an import of the caller's org that an Analyst may act on. */
+async function importForDecision(input: unknown) {
+  const session = await requireSession();
+  if (!hasMinimumRole(session.user.roleName, RoleName.Analyst)) {
+    return err('FORBIDDEN', 'Viewers cannot change a data import.');
+  }
+  const parsed = importDecisionSchema.safeParse(input);
+  if (!parsed.success) {
+    return err('INVALID_INPUT', 'Please reload the page and try again.');
+  }
+  const dataImport = await db.dataImport.findFirst({
+    where: {
+      id: parsed.data.dataImportId,
+      organizationId: session.user.organizationId,
+    },
+  });
+  if (!dataImport) return err('NOT_FOUND', 'Import not found.');
+  return ok(dataImport);
+}
+
+/**
+ * The review's "Import N rows": counts the import toward this month's
+ * usage (decision 2 of UX audit item 6) and lets the workflow write.
+ */
+export async function startImport(input: unknown): Promise<ActionResult<null>> {
+  const found = await importForDecision(input);
+  if (!found.ok) return found;
+  const dataImport = found.data;
+
+  const organization = await db.organization.findUniqueOrThrow({
+    where: { id: dataImport.organizationId },
+  });
+  const usage = await startNewCycleIfDue(organization, new Date());
+  if (usage.used >= usage.quota) {
+    return err(
+      'QUOTA_EXCEEDED',
+      'This workspace has used all its imports for the current cycle.',
+    );
+  }
+
+  // Only one press counts: the status check and the usage count move
+  // together, so a double click can't import or count twice.
+  const started = await db.$transaction(async (tx) => {
+    const moved = await tx.dataImport.updateMany({
+      where: { id: dataImport.id, status: 'ReadyToImport' },
+      data: { status: 'Processing' },
+    });
+    if (moved.count === 0) return false;
+    await tx.organization.update({
+      where: { id: dataImport.organizationId },
+      data: { usageCount: { increment: 1 } },
+    });
+    return true;
+  });
+  if (!started) {
+    return err('INVALID_STATE', 'This import is not waiting to be imported.');
+  }
+
+  try {
+    await importDecisionHook.resume(dataImport.id, { action: 'import' });
+  } catch (error) {
+    logger.error('data_import.resume_failed', {
+      dataImportId: dataImport.id,
+      error: String(error),
+    });
+    await db.$transaction([
+      db.dataImport.update({
+        where: { id: dataImport.id },
+        data: { status: 'ReadyToImport' },
+      }),
+      db.organization.update({
+        where: { id: dataImport.organizationId },
+        data: { usageCount: { decrement: 1 } },
+      }),
+    ]);
+    return err('IMPORT_FAILED', 'The import couldn’t start. Try again.');
+  }
+
+  revalidatePath(`/data/${dataImport.id}`);
+  revalidatePath('/data');
+  return ok(null);
+}
+
+/** The review's "Back to columns": reopens the mapping, writes nothing. */
+export async function backToMapping(
+  input: unknown,
+): Promise<ActionResult<null>> {
+  const found = await importForDecision(input);
+  if (!found.ok) return found;
+  const moved = await db.dataImport.updateMany({
+    where: { id: found.data.id, status: 'ReadyToImport' },
+    data: { status: 'MappingPending' },
+  });
+  if (moved.count === 0) {
+    return err('INVALID_STATE', 'This import can’t go back to mapping now.');
+  }
+  revalidatePath(`/data/${found.data.id}`);
+  return ok(null);
+}
+
+/**
+ * "Cancel import" on Map columns or Review: nothing was written, so the
+ * file is deleted and the import doesn't count toward usage.
+ */
+export async function cancelImport(
+  input: unknown,
+): Promise<ActionResult<null>> {
+  const found = await importForDecision(input);
+  if (!found.ok) return found;
+  const dataImport = found.data;
+
+  const moved = await db.dataImport.updateMany({
+    where: {
+      id: dataImport.id,
+      status: { in: ['MappingPending', 'ReadyToImport'] },
+    },
+    data: { status: 'Cancelled', completedAt: new Date() },
+  });
+  if (moved.count === 0) {
+    return err('INVALID_STATE', 'This import can no longer be cancelled.');
+  }
+
+  try {
+    await importDecisionHook.resume(dataImport.id, { action: 'cancel' });
+  } catch (error) {
+    // The run may be gone already; the import is cancelled either way.
+    logger.warn('data_import.cancel_resume_failed', {
+      dataImportId: dataImport.id,
+      error: String(error),
+    });
+  }
+  try {
+    await deleteBlob(dataImport.fileUrl);
+  } catch (error) {
+    logger.warn('data_import.cancel_delete_failed', {
+      dataImportId: dataImport.id,
+      error: String(error),
+    });
+  }
+
+  logger.info('data_import.cancelled', {
+    organizationId: dataImport.organizationId,
+    dataImportId: dataImport.id,
+  });
+  revalidatePath('/data');
   return ok(null);
 }

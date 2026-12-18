@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { confirmMappings } from '@/app/(dashboard)/data/actions';
+import { CancelImportButton } from '@/components/data/ImportReview';
 import { Button } from '@/components/ui/Button';
 import { CheckCircle2, ChevronDown, ChevronUp } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
@@ -110,7 +111,9 @@ export function MappingReviewForm({
   const [selections, setSelections] = useState<Record<string, string>>(() =>
     Object.fromEntries(mappings.map((m) => [m.id, suggestedKey(m)])),
   );
-  const [confirmed, setConfirmed] = useState<Set<string>>(() => new Set());
+  const [confirmed, setConfirmed] = useState<Set<string>>(
+    () => new Set(mappings.filter((m) => m.confirmedByUser).map((m) => m.id)),
+  );
   const [showMatched, setShowMatched] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -384,7 +387,7 @@ export function MappingReviewForm({
             ? `${count(unresolved.length, 'suggestion')} to check`
             : preview.mappedColumns === 0
               ? 'Choose at least one column to import'
-              : 'Nothing is imported until you continue.'}
+              : 'Nothing is imported until you review it.'}
         </p>
         {error && (
           <p
@@ -394,12 +397,9 @@ export function MappingReviewForm({
             {error}
           </p>
         )}
+        <CancelImportButton dataImportId={dataImportId} />
         <Button onClick={handleConfirm} disabled={!canImport || isSubmitting}>
-          {isSubmitting
-            ? 'Starting import…'
-            : rowCount !== null
-              ? `Import ${count(rowCount, 'row')}`
-              : 'Import'}
+          {isSubmitting ? 'Checking the file…' : 'Continue to review'}
         </Button>
       </div>
     </div>

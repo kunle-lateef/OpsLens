@@ -33,3 +33,8 @@ export const confirmMappingsSchema = z.object({
   dataImportId: z.string().min(1),
   mappings: z.array(mappingSchema).min(1),
 });
+
+/** The review step's buttons: Import, Back to columns and Cancel import. */
+export const importDecisionSchema = z.object({
+  dataImportId: z.string().min(1).max(64),
+});

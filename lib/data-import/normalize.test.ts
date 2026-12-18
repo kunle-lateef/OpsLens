@@ -536,3 +536,92 @@ describe('planNormalization — counts', () => {
     expect(plan.ordersToCreate).toHaveLength(1);
   });
 });
+
+describe('planNormalization — what the review step reads (UX audit item 6)', () => {
+  const mappings = [
+    CUSTOMER_MAPPING,
+    ORDER_ID_MAPPING,
+    ORDER_EXPECTED_MAPPING,
+    DELIVERY_DELIVERED_MAPPING,
+  ];
+
+  it('lists every skipped row with its number and reason', () => {
+    const rows: Record<string, string>[] = [
+      { customer_id: 'C1', order_id: 'O1' },
+      { order_id: 'O2' },
+      { order_id: 'O3' },
+    ];
+    const plan = planNormalization(
+      rows,
+      mappings,
+      ORG,
+      IMPORT_ID,
+      emptyLookups(),
+      NOW,
+      idGenerator(),
+    );
+    expect(plan.skippedRows).toEqual([
+      { row: 2, reason: expect.stringMatching(/^no customer information/) },
+      { row: 3, reason: expect.stringMatching(/^no customer information/) },
+    ]);
+  });
+
+  it('counts values that are not dates, by field, and still imports the row', () => {
+    const rows = [
+      {
+        customer_id: 'C1',
+        order_id: 'O1',
+        [DELIVERY_DELIVERED_MAPPING.sourceField]: 'pending',
+      },
+      {
+        customer_id: 'C2',
+        order_id: 'O2',
+        [DELIVERY_DELIVERED_MAPPING.sourceField]: 'soon',
+      },
+    ];
+    const plan = planNormalization(
+      rows,
+      mappings,
+      ORG,
+      IMPORT_ID,
+      emptyLookups(),
+      NOW,
+      idGenerator(),
+    );
+    expect(plan.imported).toBe(2);
+    expect(plan.unreadable['Delivery.deliveredAt']).toEqual({
+      count: 2,
+      example: 'pending',
+    });
+  });
+
+  it('counts rows on orders that already exist, and stamps events with their row', () => {
+    const lookups = emptyLookups();
+    lookups.orderIdByExternalId.set('O1', 'existing-order');
+    const rows = [
+      {
+        customer_id: 'C1',
+        order_id: 'O9',
+        [ORDER_EXPECTED_MAPPING.sourceField]: '2026-01-01',
+        [DELIVERY_DELIVERED_MAPPING.sourceField]: '2026-01-05',
+      },
+      {
+        customer_id: 'C1',
+        order_id: 'O1',
+        [ORDER_EXPECTED_MAPPING.sourceField]: '2026-01-01',
+        [DELIVERY_DELIVERED_MAPPING.sourceField]: '2026-01-04',
+      },
+    ];
+    const plan = planNormalization(
+      rows,
+      mappings,
+      ORG,
+      IMPORT_ID,
+      lookups,
+      NOW,
+      idGenerator(),
+    );
+    expect(plan.rowsOnExistingOrders).toBe(1);
+    expect(plan.eventsToCreate.map((e) => e.sourceRow)).toEqual([1, 2]);
+  });
+});

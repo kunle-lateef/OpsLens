@@ -1,4 +1,4 @@
-import { get } from '@vercel/blob';
+import { del, get } from '@vercel/blob';
 import { env } from '@/lib/env';
 
 // Object storage wrapper for uploaded CSV files — see architecture.md's
@@ -14,4 +14,9 @@ export async function readBlobText(blobUrl: string): Promise<string> {
     throw new Error('Uploaded file could not be found in storage.');
   }
   return new Response(result.stream).text();
+}
+
+/** Deletes an uploaded file, e.g. when its import is cancelled. */
+export async function deleteBlob(blobUrl: string): Promise<void> {
+  await del(blobUrl, { token: env.BLOB_READ_WRITE_TOKEN });
 }

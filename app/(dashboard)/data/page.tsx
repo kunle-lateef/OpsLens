@@ -20,6 +20,28 @@ const getOrgTimeZone = (organizationId: string) =>
     .findUnique({ where: { id: organizationId }, select: { timezone: true } })
     .then((o) => o?.timezone ?? 'UTC');
 
+/**
+ * What an upload did, for the Recent uploads list: "211 added · 3 skipped"
+ * once finished (UX audit item 6), otherwise its status.
+ */
+function uploadOutcome(upload: {
+  status: string;
+  recordsImported: number | null;
+  recordsRejected: number | null;
+}): string {
+  if (
+    (upload.status === 'Completed' || upload.status === 'PartiallyCompleted') &&
+    upload.recordsImported !== null
+  ) {
+    const parts = [`${upload.recordsImported.toLocaleString('en-GB')} added`];
+    if (upload.recordsRejected) {
+      parts.push(`${upload.recordsRejected.toLocaleString('en-GB')} skipped`);
+    }
+    return parts.join(' · ');
+  }
+  return DATA_IMPORT_STATUS_LABEL[upload.status] ?? upload.status;
+}
+
 export default async function DataPage() {
   const session = await getSession();
   const organizationId = session!.user.organizationId;
@@ -120,12 +142,13 @@ export default async function DataPage() {
                   <span
                     className={
                       upload.status === 'MappingPending' ||
+                      upload.status === 'ReadyToImport' ||
                       upload.status === 'Failed'
                         ? 'text-(--color-high) [font:var(--font-caption)]'
                         : 'text-(--color-text-secondary) [font:var(--font-caption)]'
                     }
                   >
-                    {DATA_IMPORT_STATUS_LABEL[upload.status] ?? upload.status}
+                    {uploadOutcome(upload)}
                   </span>
                   <span className="w-(--space-28) text-right text-(--color-text-tertiary) [font:var(--font-caption)]">
                     {formatFileTime(upload.createdAt, now, timeZone)}

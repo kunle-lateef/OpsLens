@@ -611,6 +611,10 @@ model OperationalEvent {
   // unreliably) grouped.
   metadata       Json?
   sourceId       String? // which DataImport or DataSource produced this event
+  /// The CSV data row (1 = first row after the header) this event came from, when
+  /// sourceId is a DataImport. Null for events created before UX audit item 6 and
+  /// for events not created from a file.
+  sourceRow      Int?
   createdAt      DateTime @default(now())
 
   organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)

@@ -167,7 +167,7 @@ describe('MappingReviewForm', () => {
     mockedConfirm.mockResolvedValue({ ok: true, data: null });
     renderForm();
     const importButton = screen.getByRole('button', {
-      name: 'Import 2,000 rows',
+      name: 'Continue to review',
     });
     expect(importButton).toBeDisabled();
     expect(screen.getByText('1 suggestion to check')).toBeInTheDocument();
@@ -201,7 +201,7 @@ describe('MappingReviewForm', () => {
       screen.getByText(/delivered_ts and notes both go to Delivered date/),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Import 2,000 rows' }),
+      screen.getByRole('button', { name: 'Continue to review' }),
     ).toBeDisabled();
   });
 });
