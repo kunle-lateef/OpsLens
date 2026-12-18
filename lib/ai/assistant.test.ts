@@ -36,6 +36,7 @@ const context: AssistantContext = {
     complaints: { thisWeek: 6, lastWeek: 2, byCategory: [] },
     invoices: { overdueByCurrency: [], largestOverdue: [] },
     inventory: { lines: 10, atOrBelowReorder: 2, atZero: 0 },
+    recordsThrough: [],
   }),
   issues: [
     {
