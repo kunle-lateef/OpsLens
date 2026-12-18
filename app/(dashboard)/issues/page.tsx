@@ -10,7 +10,10 @@ import {
 } from '@/components/issues/IssuePreview';
 import { recordCountOf } from '@/lib/evidence-records';
 import { IssuesToolbar } from '@/components/issues/IssuesToolbar';
+import { RoleName } from '@prisma/client';
 import { getSession } from '@/lib/auth';
+import { hasMinimumRole } from '@/lib/authz';
+import { getAssignableMembers } from '@/lib/issue-members';
 import { formatMoney } from '@/lib/brief-format';
 import { db } from '@/lib/db';
 import {
@@ -39,10 +42,10 @@ export default async function IssuesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await getSession();
-  const { organizationId, id: userId } = session!.user;
+  const { organizationId, id: userId, roleName } = session!.user;
   const query = parseIssuesQuery(await searchParams);
 
-  const [rawIssues, organization] = await Promise.all([
+  const [rawIssues, organization, members] = await Promise.all([
     db.issue.findMany({
       where: { organizationId },
       select: FEED_ISSUE_SELECT,
@@ -51,6 +54,7 @@ export default async function IssuesPage({
       where: { id: organizationId },
       select: { timezone: true },
     }),
+    getAssignableMembers(organizationId),
   ]);
   const timeZone = organization?.timezone ?? 'UTC';
   const now = new Date();
@@ -166,7 +170,14 @@ export default async function IssuesPage({
           />
           {preview && (
             <div className="hidden min-w-0 flex-1 overflow-y-auto lg:block">
-              <IssuePreview issue={preview} now={now} timeZone={timeZone} />
+              <IssuePreview
+                issue={preview}
+                now={now}
+                timeZone={timeZone}
+                members={members}
+                currentUserId={userId}
+                canEdit={hasMinimumRole(roleName, RoleName.Analyst)}
+              />
             </div>
           )}
         </div>
@@ -189,7 +200,7 @@ async function getPreview(
       impactAmount: true,
       impactCurrency: true,
       detectedAt: true,
-      assignee: { select: { name: true } },
+      assignee: { select: { id: true, name: true } },
       insight: {
         select: {
           type: true,
@@ -242,7 +253,7 @@ async function getPreview(
       issue.impactAmount === null ? null : Number(issue.impactAmount),
     impactCurrency: issue.impactCurrency,
     detectedAt: issue.detectedAt,
-    assigneeName: issue.assignee?.name ?? null,
+    assignee: issue.assignee,
     insight: {
       ...issue.insight,
       evidence: issue.insight.evidence.map(

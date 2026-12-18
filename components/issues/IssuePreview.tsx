@@ -12,6 +12,7 @@ import {
   EvidencePanel,
   type EvidenceItem,
 } from '@/components/issues/EvidencePanel';
+import { IssueProperties } from '@/components/issues/IssueProperties';
 import { KeyFacts, type KeyFact } from '@/components/issues/KeyFacts';
 import {
   RecommendationCard,
@@ -19,10 +20,8 @@ import {
 } from '@/components/issues/RecommendationCard';
 import { formatMoney, formatWhen } from '@/lib/brief-format';
 import { cn } from '@/lib/cn';
-import {
-  ISSUE_STATUS_LABEL,
-  departmentForInsightType,
-} from '@/lib/issues-feed';
+import type { AssignableMember } from '@/lib/issue-members';
+import { departmentForInsightType } from '@/lib/issues-feed';
 
 export type IssuePreviewData = {
   id: string;
@@ -32,7 +31,7 @@ export type IssuePreviewData = {
   impactAmount: number | null;
   impactCurrency: string | null;
   detectedAt: Date;
-  assigneeName: string | null;
+  assignee: { id: string; name: string } | null;
   insight: {
     type: string;
     summary: string;
@@ -46,6 +45,10 @@ type IssuePreviewProps = {
   issue: IssuePreviewData;
   now: Date;
   timeZone: string;
+  /** For the Status and Owner menus. */
+  members: AssignableMember[];
+  currentUserId: string;
+  canEdit: boolean;
   className?: string;
 };
 
@@ -63,6 +66,9 @@ export function IssuePreview({
   issue,
   now,
   timeZone,
+  members,
+  currentUserId,
+  canEdit,
   className,
 }: IssuePreviewProps) {
   const department = departmentForInsightType(issue.insight.type);
@@ -75,12 +81,6 @@ export function IssuePreview({
           ? 'Not estimated'
           : formatMoney(issue.impactAmount, issue.impactCurrency),
       muted: issue.impactAmount === null,
-    },
-    { label: 'Status', value: ISSUE_STATUS_LABEL[issue.status] },
-    {
-      label: 'Owner',
-      value: issue.assigneeName ?? 'Unassigned',
-      muted: issue.assigneeName === null,
     },
     {
       label: 'Detected',
@@ -123,6 +123,18 @@ export function IssuePreview({
       >
         {issue.title}
       </h2>
+
+      <IssueProperties
+        issueId={issue.id}
+        status={issue.status}
+        owner={issue.assignee}
+        members={members}
+        currentUserId={currentUserId}
+        canEdit={canEdit}
+        closedNote={null}
+        showClose={false}
+        className="max-w-sm"
+      />
 
       <KeyFacts facts={facts} />
 

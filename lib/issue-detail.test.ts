@@ -165,3 +165,29 @@ describe('buildStatusSteps after a reset', () => {
     expect(steps[0]).toMatchObject({ at: detectedAt, by: 'OpsLens' });
   });
 });
+
+describe('describeActivity — owner changes (UX audit item 7)', () => {
+  const titles = new Map<string, string>();
+  it('names the new owner, or says it was unassigned', () => {
+    expect(
+      describeActivity(
+        {
+          action: 'issue.assigned',
+          entityId: 'i1',
+          newValue: { assigneeId: 'u2', assigneeName: 'Tunde Bello' },
+        },
+        titles,
+      ),
+    ).toBe('assigned this to Tunde Bello');
+    expect(
+      describeActivity(
+        {
+          action: 'issue.assigned',
+          entityId: 'i1',
+          newValue: { assigneeId: null, assigneeName: null },
+        },
+        titles,
+      ),
+    ).toBe('unassigned this');
+  });
+});

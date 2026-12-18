@@ -3,9 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { RoleName } from '@prisma/client';
 import { requireSession, hasMinimumRole } from '@/lib/authz';
+import { USER_STATUS } from '@/lib/settings';
 import { db } from '@/lib/db';
 import {
   updateIssueStatusSchema,
+  assignIssueSchema,
   decideOnRecommendationSchema,
   loadEvidenceRecordsSchema,
 } from '@/lib/validators/issues';
@@ -84,6 +86,86 @@ export async function updateIssueStatus(
   revalidatePath(`/issues/${issueId}`);
   revalidatePath('/issues');
   revalidatePath('/overview');
+  return ok(null);
+}
+
+/**
+ * Sets an issue's owner, or clears it. Analysts and up, like status. The
+ * new owner must be an active, non-Viewer member of the same organization;
+ * the issue is looked up by organization too. Written to the audit log so
+ * Activity shows who handed it to whom.
+ */
+export async function assignIssue(input: unknown): Promise<ActionResult<null>> {
+  const session = await requireSession();
+  const { organizationId } = session.user;
+
+  if (!hasMinimumRole(session.user.roleName, RoleName.Analyst)) {
+    return err('FORBIDDEN', 'Viewers cannot change who owns an issue.');
+  }
+
+  const parsed = assignIssueSchema.safeParse(input);
+  if (!parsed.success) {
+    return err('INVALID_INPUT', 'Please choose someone from the list.');
+  }
+  const { issueId, assigneeId } = parsed.data;
+
+  const issue = await db.issue.findFirst({
+    where: { id: issueId, organizationId },
+    select: {
+      id: true,
+      assigneeId: true,
+      assignee: { select: { name: true } },
+    },
+  });
+  if (!issue) return err('NOT_FOUND', 'Issue not found.');
+
+  let assigneeName: string | null = null;
+  if (assigneeId !== null) {
+    const member = await db.user.findFirst({
+      where: {
+        id: assigneeId,
+        organizationId,
+        status: USER_STATUS.active,
+        role: { name: { not: RoleName.Viewer } },
+      },
+      select: { name: true },
+    });
+    if (!member) {
+      return err('INVALID_INPUT', 'That person can’t be given issues.');
+    }
+    assigneeName = member.name;
+  }
+
+  if (issue.assigneeId === assigneeId) return ok(null);
+
+  try {
+    await db.$transaction([
+      db.issue.update({ where: { id: issueId }, data: { assigneeId } }),
+      db.auditLog.create({
+        data: {
+          organizationId,
+          userId: session.user.id,
+          action: 'issue.assigned',
+          entityType: 'Issue',
+          entityId: issueId,
+          previousValue: {
+            assigneeId: issue.assigneeId,
+            assigneeName: issue.assignee?.name ?? null,
+          },
+          newValue: { assigneeId, assigneeName },
+        },
+      }),
+    ]);
+  } catch (error) {
+    logger.error('issue.assign_failed', { issueId, error: String(error) });
+    return err(
+      'UPDATE_FAILED',
+      "We couldn't change the owner. Please try again.",
+    );
+  }
+
+  revalidatePath(`/issues/${issueId}`);
+  revalidatePath('/issues');
   return ok(null);
 }
 
