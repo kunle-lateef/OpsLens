@@ -12,6 +12,7 @@ import { track } from '@/lib/analytics';
 import { getSession } from '@/lib/auth';
 import { formatBriefDate, formatDetected } from '@/lib/brief-format';
 import { currentWindow, parseWeekParam } from '@/lib/brief-window';
+import { cn } from '@/lib/cn';
 import { db } from '@/lib/db';
 import { getMorningBriefData } from '@/lib/morning-brief';
 
@@ -81,7 +82,8 @@ export default async function OverviewPage({
           aria-labelledby="brief-headline"
           className="flex flex-col gap-(--space-3-5)"
         >
-          <p className="text-(--color-text-tertiary) [font:var(--font-mono-caption)]">
+          {/* Phones already show the date in the top bar (UX audit m1). */}
+          <p className="text-(--color-text-tertiary) [font:var(--font-mono-caption)] max-md:hidden">
             {formatBriefDate(now, timeZone)}
           </p>
           <h1
@@ -117,7 +119,13 @@ export default async function OverviewPage({
           )}
         </section>
 
-        <BriefRecommendation recommendation={brief.topRecommendation} />
+        {/* A suggestion waiting on someone opens the phone Brief, above the
+            headline; wider screens keep the reading order. */}
+        <BriefRecommendation
+          recommendation={brief.topRecommendation}
+          pendingCount={brief.pendingDecisionCount}
+          className={cn(brief.topRecommendation && 'max-md:-order-1')}
+        />
 
         <hr className="border-(--color-border-subtle)" />
 
