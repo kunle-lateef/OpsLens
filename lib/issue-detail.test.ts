@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  activityActor,
   buildStatusSteps,
   describeActivity,
   formatChange,
@@ -189,5 +190,16 @@ describe('describeActivity — owner changes (UX audit item 7)', () => {
         titles,
       ),
     ).toBe('unassigned this');
+  });
+});
+
+describe('activityActor', () => {
+  it('names the person who acted', () => {
+    expect(activityActor({ name: 'Sarah Ops' })).toBe('Sarah Ops');
+    expect(activityActor({ name: null })).toBe('A teammate');
+  });
+
+  it('never credits OpsLens with a row that has no person', () => {
+    expect(activityActor(null)).toBe('Someone');
   });
 });
