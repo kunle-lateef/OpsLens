@@ -81,6 +81,8 @@ export type MorningBriefData = {
     issueTitle: string;
     evidence: EvidenceItem[];
   } | null;
+  /** Recommendations still Pending across the organization. */
+  pendingDecisionCount: number;
 };
 
 /**
@@ -112,6 +114,7 @@ export async function getMorningBriefData(
     rankedIssues,
     openIssueCount,
     recommendation,
+    pendingDecisionCount,
   ] = await Promise.all([
     recomputeHealthScore(organizationId),
     db.delivery.count({ where: { organizationId } }),
@@ -220,6 +223,11 @@ export async function getMorningBriefData(
         },
       },
     }),
+    // Every suggestion still waiting on a person, counted the same way the
+    // top one is picked, for "Needs your decision · N" on the phone Brief.
+    db.recommendation.count({
+      where: { organizationId, status: 'Pending' },
+    }),
   ]);
 
   // Sequenced after recomputeHealthScore, which writes today's snapshot, so
@@ -313,5 +321,6 @@ export async function getMorningBriefData(
           evidence: recommendation.issue.insight.evidence,
         }
       : null,
+    pendingDecisionCount,
   };
 }

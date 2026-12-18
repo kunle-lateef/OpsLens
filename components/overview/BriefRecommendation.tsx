@@ -8,6 +8,8 @@ import type { MorningBriefData } from '@/lib/morning-brief';
 
 type BriefRecommendationProps = {
   recommendation: MorningBriefData['topRecommendation'];
+  /** Suggestions waiting across the organization; shown on phones. */
+  pendingCount?: number;
   className?: string;
 };
 
@@ -19,10 +21,12 @@ const CARD_CLASSES =
  * the pending recommendation on the highest-priority issue, with the
  * evidence behind it shown as rows — never hidden — and its confidence
  * beside the label. Deciding happens on the issue itself, so this only
- * links there.
+ * links there. On phones the page moves it above the headline and it reads
+ * "Needs your decision" with the waiting count (UX audit m1, Figma 352:415).
  */
 export function BriefRecommendation({
   recommendation,
+  pendingCount = 1,
   className,
 }: BriefRecommendationProps) {
   if (!recommendation) {
@@ -49,7 +53,10 @@ export function BriefRecommendation({
     >
       <div className="flex flex-wrap items-center gap-(--space-2)">
         <p className="text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]">
-          Recommendation
+          <span className="md:hidden">
+            Needs your decision · {Math.max(1, pendingCount)}
+          </span>
+          <span className="max-md:hidden">Recommendation</span>
         </p>
         <ConfidenceTag confidence={recommendation.confidence} />
       </div>
@@ -71,9 +78,12 @@ export function BriefRecommendation({
             'h-(--space-11) w-full shrink-0 md:h-(--space-8) md:w-auto',
           )}
         >
-          Review issue
+          Decide on the issue
           <span className="sr-only">: {recommendation.issueTitle}</span>
         </Link>
+        <p className="text-center text-(--color-text-tertiary) [font:var(--font-caption)] md:hidden">
+          Accept, modify or reject there, with all the evidence
+        </p>
         {recommendation.rationale && (
           <p className="line-clamp-2 text-(--color-text-tertiary) [font:var(--font-caption)]">
             {recommendation.rationale}
