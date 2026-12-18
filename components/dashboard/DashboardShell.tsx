@@ -3,6 +3,10 @@
 import type { Notification } from '@prisma/client';
 
 import {
+  CommandPalette,
+  SearchButton,
+} from '@/components/dashboard/CommandPalette';
+import {
   FreshnessLine,
   type Freshness,
 } from '@/components/dashboard/FreshnessLine';
@@ -15,6 +19,7 @@ import { Topbar } from '@/components/dashboard/Topbar';
 import { UserMenu } from '@/components/dashboard/UserMenu';
 
 type DashboardShellProps = {
+  organizationId: string;
   organizationName: string;
   /** A made-up demo workspace: shows the sample-data band and Demo tag. */
   isSample: boolean;
@@ -25,6 +30,8 @@ type DashboardShellProps = {
   notifications: Notification[];
   unreadNotificationCount: number;
   timeZone: string;
+  /** Search's actions, worked out from the role on the server. */
+  searchActions: { canUpload: boolean; canInvite: boolean };
   children: React.ReactNode;
 };
 
@@ -33,6 +40,7 @@ type DashboardShellProps = {
 // (data freshness and notifications) and the bottom tab bar (Figma Mobile):
 // Brief, Issues, Ask and More, which lists every other page.
 export function DashboardShell({
+  organizationId,
   organizationName,
   isSample,
   roleName,
@@ -42,6 +50,7 @@ export function DashboardShell({
   notifications,
   unreadNotificationCount,
   timeZone,
+  searchActions,
   children,
 }: DashboardShellProps) {
   const sidebarContent = (
@@ -62,12 +71,21 @@ export function DashboardShell({
     <div className="flex h-screen flex-col overflow-hidden bg-(--color-surface-base) md:flex-row">
       <div className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-(--space-2) border-b border-(--color-border-subtle) py-(--space-2) pr-(--space-2) pl-(--space-4) md:hidden">
         <FreshnessLine freshness={freshness} />
-        <NotificationBell
-          notifications={notifications}
-          unreadCount={unreadNotificationCount}
-          timeZone={timeZone}
-        />
+        <div className="flex items-center">
+          <SearchButton variant="icon" />
+          <NotificationBell
+            notifications={notifications}
+            unreadCount={unreadNotificationCount}
+            timeZone={timeZone}
+          />
+        </div>
       </div>
+
+      <CommandPalette
+        organizationId={organizationId}
+        canUpload={searchActions.canUpload}
+        canInvite={searchActions.canInvite}
+      />
 
       <aside className="hidden w-(--space-60) shrink-0 flex-col gap-(--space-6) border-r border-(--color-border-subtle) px-(--space-4) pt-(--space-5) pb-(--space-4) md:flex">
         {sidebarContent}

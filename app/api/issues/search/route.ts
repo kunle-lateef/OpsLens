@@ -1,27 +1,21 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { getSession } from '@/lib/auth';
-import { db } from '@/lib/db';
+import { searchIssues } from '@/lib/issue-search';
 import { logger } from '@/lib/logger';
 
-// Backs the ⌘K command palette's "Issues" group — see
-// components/dashboard/CommandPalette.tsx. Fetched once when the palette
-// opens; cmdk does the fuzzy filtering client-side as the user types, so
-// this returns a bounded, organization-scoped list rather than accepting a
-// query param and re-querying per keystroke.
-export async function GET(): Promise<NextResponse> {
+// Backs the search dialog's Issues group (components/dashboard/
+// CommandPalette.tsx). ?q= is matched against the words inside each issue,
+// on the server and within the signed-in organization only — see
+// lib/issue-search.ts. No AI is involved.
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await getSession();
   if (!session?.user) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
 
+  const q = request.nextUrl.searchParams.get('q') ?? '';
   try {
-    const issues = await db.issue.findMany({
-      where: { organizationId: session.user.organizationId },
-      select: { id: true, title: true, severity: true },
-      orderBy: [{ priorityScore: 'desc' }, { detectedAt: 'desc' }],
-      take: 25,
-    });
-
+    const issues = await searchIssues(session.user.organizationId, q);
     return NextResponse.json({ issues });
   } catch (error) {
     logger.error('issues_search.failed', {
@@ -29,7 +23,7 @@ export async function GET(): Promise<NextResponse> {
       error: String(error),
     });
     return NextResponse.json(
-      { error: 'Could not load issues.' },
+      { error: 'Could not search issues.' },
       { status: 500 },
     );
   }

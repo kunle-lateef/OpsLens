@@ -1,6 +1,10 @@
 import { redirect } from 'next/navigation';
 
+import { RoleName } from '@prisma/client';
+
 import { getSession } from '@/lib/auth';
+import { hasMinimumRole } from '@/lib/authz';
+import { isAdmin } from '@/lib/settings';
 import { db } from '@/lib/db';
 import { DATA_TYPES } from '@/lib/data-sources';
 import { freshnessLine, newestDataThrough } from '@/lib/data-through';
@@ -56,6 +60,11 @@ export default async function DashboardLayout({
 
   return (
     <DashboardShell
+      organizationId={session.user.organizationId}
+      searchActions={{
+        canUpload: hasMinimumRole(session.user.roleName, RoleName.Analyst),
+        canInvite: isAdmin(session.user.roleName),
+      }}
       organizationName={organization?.name ?? 'OpsLens'}
       isSample={organization?.isSample ?? false}
       roleName={session.user.roleName}

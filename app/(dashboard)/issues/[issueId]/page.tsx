@@ -14,6 +14,7 @@ import { KeyFacts, type KeyFact } from '@/components/issues/KeyFacts';
 import { PriorityFacts } from '@/components/issues/PriorityFacts';
 import { MobileDecisionBar } from '@/components/issues/MobileDecisionBar';
 import { RecommendationCard } from '@/components/issues/RecommendationCard';
+import { RememberIssue } from '@/components/issues/RememberIssue';
 import { StatusStepper } from '@/components/issues/StatusStepper';
 import { track } from '@/lib/analytics';
 import { issueQuestions } from '@/lib/assistant';
@@ -263,6 +264,15 @@ export default async function IssueDetailPage({
 
   return (
     <>
+      <RememberIssue
+        organizationId={organizationId}
+        issue={{
+          id: issue.id,
+          title: issue.title,
+          severity: issue.severity,
+          closed,
+        }}
+      />
       <div className="grid grid-cols-1 gap-x-(--space-16) gap-y-(--space-9) xl:grid-cols-[minmax(0,1fr)_var(--space-80)]">
         <article
           aria-labelledby="issue-title"
