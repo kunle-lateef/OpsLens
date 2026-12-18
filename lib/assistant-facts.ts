@@ -27,6 +27,12 @@ export type AssistantCounts = {
     }[];
   };
   inventory: { lines: number; atOrBelowReorder: number; atZero: number };
+  /**
+   * The newest record of each kind the dated facts count, so an answer can
+   * say the data ends there instead of reporting an empty recent week as
+   * zero (UX audit d4). Only kinds with records; same date as the header.
+   */
+  recordsThrough: { source: string; through: Date }[];
 };
 
 const n = (value: number) => value.toLocaleString('en-GB');
@@ -133,6 +139,17 @@ export function buildFacts(counts: AssistantCounts): Fact[] {
         href: '/data',
       },
     );
+  }
+
+  // Last, so the counted facts keep their numbers.
+  for (const { source, through } of counts.recordsThrough) {
+    drafts.push({
+      label: `${source} recorded through`,
+      value: day(through),
+      baseline: null,
+      source,
+      href: '/data',
+    });
   }
 
   return drafts.map((draft, index) => ({ ref: `F${index + 1}`, ...draft }));

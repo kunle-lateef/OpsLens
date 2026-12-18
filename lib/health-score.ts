@@ -132,11 +132,22 @@ const WINDOW_DAYS = 30;
  * recomputeHealthScore so the Scenario Simulator (which needs the same
  * "Observed" inputs to project from, but must never write a cached score)
  * can reuse it without duplicating every query.
+ *
+ * `end` moves the 30 days back so they finish on that moment instead of now
+ * (the Simulator's "30 days to the newest deliveries", UX audit d4). Only
+ * the counted window moves: inventory items and each invoice's overdue
+ * status are as recorded today, because neither keeps a history.
  */
 export async function getHealthScoreInputs(
   organizationId: string,
+  end?: Date,
 ): Promise<HealthScoreInputs> {
-  const since = new Date(Date.now() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const since = new Date(
+    (end?.getTime() ?? Date.now()) - WINDOW_DAYS * 24 * 60 * 60 * 1000,
+  );
+  // Without an end, "since" alone, exactly as the cached score has always
+  // been counted.
+  const range = end ? { gte: since, lt: end } : { gte: since };
 
   const [
     totalDeliveries,
@@ -149,12 +160,12 @@ export async function getHealthScoreInputs(
     totalEvents,
     highSeverityEvents,
   ] = await Promise.all([
-    db.delivery.count({ where: { organizationId, createdAt: { gte: since } } }),
+    db.delivery.count({ where: { organizationId, createdAt: range } }),
     db.operationalEvent.count({
       where: {
         organizationId,
         type: 'DELIVERY_DELAYED',
-        timestamp: { gte: since },
+        timestamp: range,
       },
     }),
     db.inventoryItem.count({ where: { organizationId } }),
@@ -162,25 +173,25 @@ export async function getHealthScoreInputs(
       where: {
         organizationId,
         type: 'INVENTORY_LOW',
-        timestamp: { gte: since },
+        timestamp: range,
       },
     }),
-    db.order.count({ where: { organizationId, createdAt: { gte: since } } }),
+    db.order.count({ where: { organizationId, createdAt: range } }),
     db.complaint.count({
-      where: { organizationId, createdAt: { gte: since } },
+      where: { organizationId, createdAt: range },
     }),
     db.invoice.findMany({
-      where: { organizationId, issuedAt: { gte: since } },
+      where: { organizationId, issuedAt: range },
       select: { amount: true, status: true },
     }),
     db.operationalEvent.count({
-      where: { organizationId, timestamp: { gte: since } },
+      where: { organizationId, timestamp: range },
     }),
     db.operationalEvent.count({
       where: {
         organizationId,
         severity: { in: ['Critical', 'High'] },
-        timestamp: { gte: since },
+        timestamp: range,
       },
     }),
   ]);

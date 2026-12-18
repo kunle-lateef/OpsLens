@@ -6,6 +6,7 @@ import {
   evidenceFacts,
   type AssistantCounts,
 } from '@/lib/assistant-facts';
+import { getDataThroughByType } from '@/lib/data-through-data';
 import { db } from '@/lib/db';
 
 // Every query here is scoped to the requesting user's organization
@@ -42,6 +43,7 @@ async function countAssistantData(
     inventoryLines,
     atOrBelowReorder,
     atZero,
+    through,
   ] = await Promise.all([
     db.organization.findUniqueOrThrow({
       where: { id: organizationId },
@@ -93,6 +95,7 @@ async function countAssistantData(
       },
     }),
     db.inventoryItem.count({ where: { organizationId, quantity: { lte: 0 } } }),
+    getDataThroughByType(organizationId, now),
   ]);
 
   return {
@@ -123,8 +126,20 @@ async function countAssistantData(
       })),
     },
     inventory: { lines: inventoryLines, atOrBelowReorder, atZero },
+    recordsThrough: RECORDS_THROUGH.flatMap(({ key, source }) => {
+      const date = through[key];
+      return date ? [{ source, through: date }] : [];
+    }),
   };
 }
+
+// The kinds the dated facts count, labelled as those facts' sources.
+const RECORDS_THROUGH = [
+  { key: 'deliveries', source: 'Deliveries' },
+  { key: 'orders', source: 'Orders' },
+  { key: 'complaints', source: 'Complaints' },
+  { key: 'invoices', source: 'Invoices' },
+] as const;
 
 export type AssistantIssue = IssueRefTarget & {
   severity: string;

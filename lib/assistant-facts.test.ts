@@ -30,9 +30,24 @@ const counts: AssistantCounts = {
     ],
   },
   inventory: { lines: 40, atOrBelowReorder: 3, atZero: 1 },
+  recordsThrough: [],
 };
 
 describe('buildFacts', () => {
+  it('ends with where each kind of record runs through, keeping earlier numbers', () => {
+    const plain = buildFacts(counts);
+    const facts = buildFacts({
+      ...counts,
+      recordsThrough: [
+        { source: 'Deliveries', through: new Date('2026-09-13T15:00:00Z') },
+      ],
+    });
+    expect(facts.slice(0, plain.length)).toEqual(plain);
+    expect(factLine(facts.at(-1)!)).toBe(
+      `F${plain.length + 1} | Deliveries recorded through: 13 Sept [Deliveries]`,
+    );
+  });
+
   it('numbers facts in order with values, baselines and sources', () => {
     const facts = buildFacts(counts);
     expect(facts.map((f) => f.ref)).toEqual(facts.map((_, i) => `F${i + 1}`));

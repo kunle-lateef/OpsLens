@@ -33,10 +33,13 @@ export function ScenarioSimulator({
   inputs,
   observedHealth,
   formulaVersion,
+  periodLabel = 'last 30 days',
 }: {
   inputs: HealthScoreInputs;
   observedHealth: number | null;
   formulaVersion: number;
+  /** Which 30 days were counted: "last 30 days" or "30 days to Sun 13 Sept". */
+  periodLabel?: string;
 }) {
   const [cut, setCut] = useState(DEFAULT_CUT);
   const { totalDeliveries, delayedDeliveries } = inputs.delivery;
@@ -58,7 +61,7 @@ export function ScenarioSimulator({
         className={cn(PANEL, 'gap-(--space-2)')}
       >
         <h2 id="sim-observed" className={KICKER}>
-          Observed · last 30 days
+          Observed · {periodLabel}
         </h2>
         <p className="flex flex-wrap items-baseline gap-x-(--space-2)">
           <span className="text-(--color-text-primary) tabular-nums [font:var(--font-h2)]">
@@ -211,7 +214,11 @@ export function ScenarioSimulator({
                         : '[font:var(--font-body)]',
                     )}
                   >
-                    {row.cut}%{row.cut === 0 && ' (now)'}
+                    {row.cut}%
+                    {row.cut === 0 &&
+                      (periodLabel === 'last 30 days'
+                        ? ' (now)'
+                        : ' (observed)')}
                     {chosen && <span className="sr-only"> (your choice)</span>}
                   </th>
                   <td
