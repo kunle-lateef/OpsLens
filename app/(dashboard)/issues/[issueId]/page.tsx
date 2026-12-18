@@ -26,6 +26,7 @@ import { formatMoney, formatWhen } from '@/lib/brief-format';
 import { cn } from '@/lib/cn';
 import { db } from '@/lib/db';
 import {
+  activityActor,
   buildStatusSteps,
   describeActivity,
   formatOpenFor,
@@ -148,7 +149,9 @@ export default async function IssueDetailPage({
   const closed = isClosed(issue.status);
   const department = departmentForInsightType(issue.insight.type);
   const actorName = (entry: (typeof auditLog)[number]) =>
-    entry.userId === null ? 'OpsLens' : (entry.user?.name ?? 'A teammate');
+    activityActor(
+      entry.userId === null ? null : (entry.user ?? { name: null }),
+    );
 
   // Same ranking as the Issues list, so "2 of 7" matches what's there.
   const position = closed

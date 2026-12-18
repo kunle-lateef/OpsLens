@@ -113,6 +113,18 @@ export function formatChange(
   return `${percent > 0 ? '+' : '−'}${Math.abs(percent).toLocaleString('en-GB')}%`;
 }
 
+/**
+ * Who an audit row says acted. The app writes every audit row with the
+ * person who acted, and OpsLens's own work (detecting the issue) is added
+ * by the page, not stored here. So a row with no person was written outside
+ * the app, and naming OpsLens would make a manual edit look like the AI
+ * overriding someone (UX audit finding t6).
+ */
+export function activityActor(user: { name: string | null } | null): string {
+  if (!user) return 'Someone';
+  return user.name ?? 'A teammate';
+}
+
 const STATUS_ACTIVITY: Record<IssueStatus, string> = {
   Detected: 'moved this back to Needs review',
   Reviewed: 'reviewed this',
