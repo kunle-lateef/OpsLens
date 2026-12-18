@@ -146,6 +146,13 @@ export function describeActivity(
       (status && STATUS_ACTIVITY[status as IssueStatus]) ?? 'changed the status'
     );
   }
+  if (entry.action === 'issue.assigned') {
+    const name =
+      typeof newValue?.assigneeName === 'string' ? newValue.assigneeName : null;
+    return newValue?.assigneeId
+      ? `assigned this to ${name ?? 'a teammate'}`
+      : 'unassigned this';
+  }
   if (entry.action === 'recommendation.decided') {
     const title = recommendationTitles.get(entry.entityId);
     const subject = title ? `“${title}”` : 'a suggested next step';

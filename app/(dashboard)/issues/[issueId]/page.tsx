@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import type { IssueStatus } from '@prisma/client';
+import { RoleName, type IssueStatus } from '@prisma/client';
 
 import { IssueAskPanel } from '@/components/assistant/IssueAskPanel';
 import { ArrowLeft, ArrowRight } from '@/components/ui/icons';
@@ -9,7 +9,7 @@ import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { CausalChain } from '@/components/issues/CausalChain';
 import { EvidencePanel } from '@/components/issues/EvidencePanel';
 import { recordCountOf } from '@/lib/evidence-records';
-import { IssueStatusControls } from '@/components/issues/IssueStatusControls';
+import { IssueProperties } from '@/components/issues/IssueProperties';
 import { KeyFacts, type KeyFact } from '@/components/issues/KeyFacts';
 import { PriorityFacts } from '@/components/issues/PriorityFacts';
 import { MobileDecisionBar } from '@/components/issues/MobileDecisionBar';
@@ -19,6 +19,8 @@ import { track } from '@/lib/analytics';
 import { issueQuestions } from '@/lib/assistant';
 import { evidenceFacts } from '@/lib/assistant-facts';
 import { getSession } from '@/lib/auth';
+import { hasMinimumRole } from '@/lib/authz';
+import { getAssignableMembers } from '@/lib/issue-members';
 import { formatMoney, formatWhen } from '@/lib/brief-format';
 import { cn } from '@/lib/cn';
 import { db } from '@/lib/db';
@@ -90,7 +92,8 @@ export default async function IssueDetailPage({
 }) {
   const { issueId } = await params;
   const session = await getSession();
-  const { organizationId } = session!.user;
+  const { organizationId, id: currentUserId, roleName } = session!.user;
+  const canEdit = hasMinimumRole(roleName, RoleName.Analyst);
 
   // Scoped by organization in the query itself, never by the route param.
   const issue = await db.issue.findFirst({
@@ -105,13 +108,13 @@ export default async function IssueDetailPage({
         },
       },
       recommendations: { orderBy: { createdAt: 'desc' } },
-      assignee: { select: { name: true } },
+      assignee: { select: { id: true, name: true } },
     },
   });
   if (!issue) notFound();
 
   const recommendationIds = issue.recommendations.map((r) => r.id);
-  const [auditLog, openIssues, organization] = await Promise.all([
+  const [auditLog, openIssues, organization, members] = await Promise.all([
     db.auditLog.findMany({
       where: {
         organizationId,
@@ -134,6 +137,7 @@ export default async function IssueDetailPage({
       where: { id: organizationId },
       select: { name: true, timezone: true },
     }),
+    getAssignableMembers(organizationId),
   ]);
 
   track('issue_opened', { organizationId, issueId: issue.id });
@@ -228,26 +232,27 @@ export default async function IssueDetailPage({
   const facts: KeyFact[] = [
     { label: 'Impact', value: impact ?? 'Not estimated', muted: !impact },
     {
-      label: 'Status',
-      value: ISSUE_STATUS_LABEL[issue.status],
-      action: closed ? undefined : (
-        <IssueStatusControls
-          issueId={issue.id}
-          status={issue.status}
-          mode="progress"
-        />
-      ),
-    },
-    {
-      label: 'Owner',
-      value: issue.assignee?.name ?? 'Unassigned',
-      muted: !issue.assignee,
-    },
-    {
       label: 'Detected',
       value: capitalise(formatWhen(now, issue.detectedAt, timeZone)),
     },
   ];
+
+  const properties = (className: string) => (
+    <IssueProperties
+      issueId={issue.id}
+      status={issue.status}
+      owner={issue.assignee}
+      members={members}
+      currentUserId={currentUserId}
+      canEdit={canEdit}
+      closedNote={
+        closedStep
+          ? `${ISSUE_STATUS_LABEL[issue.status]}${closedStep.detail ? ` ${closedStep.detail}` : ''}`
+          : null
+      }
+      className={className}
+    />
+  );
 
   const sectionHeading = 'text-(--color-text-primary) [font:var(--font-h2)]';
   const quiet = 'text-(--color-text-tertiary) [font:var(--font-caption)]';
@@ -340,7 +345,10 @@ export default async function IssueDetailPage({
               {issue.title}
             </h1>
 
-            <KeyFacts facts={facts} fourUpFrom="md" />
+            {/* Below xl the properties sit here; from xl, in the rail. */}
+            {properties('max-w-md xl:hidden')}
+
+            <KeyFacts facts={facts} />
 
             <StatusStepper
               status={issue.status}
@@ -470,68 +478,39 @@ export default async function IssueDetailPage({
                 enough evidence behind this issue.
               </p>
             )}
-
-            <div className="flex flex-col gap-(--space-2) border-t border-(--color-border-subtle) pt-(--space-4)">
-              <h3 className="text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]">
-                {closed ? 'Closed' : 'Close the issue'}
-              </h3>
-              {closedStep ? (
-                <p className="flex items-center gap-(--space-2) text-(--color-text-secondary) [font:var(--font-body)]">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'size-(--space-2) shrink-0 rounded-(--radius-full)',
-                      issue.status === 'Resolved'
-                        ? 'bg-(--color-success)'
-                        : 'bg-(--color-neutral)',
-                    )}
-                  />
-                  {issue.status === 'Resolved' ? 'Resolved' : 'Dismissed'}
-                  {closedStep.detail ? ` ${closedStep.detail}` : ''}. If the
-                  same pattern comes back, OpsLens raises a new issue.
-                </p>
-              ) : (
-                <>
-                  <p className="text-(--color-text-secondary) [font:var(--font-body)]">
-                    Close it once things are back to normal. Closing doesn’t
-                    change any decision you’ve recorded on a suggested next
-                    step.
-                  </p>
-                  <IssueStatusControls
-                    issueId={issue.id}
-                    status={issue.status}
-                    mode="close"
-                  />
-                </>
-              )}
-            </div>
           </section>
         </article>
 
         <aside
-          aria-label="Priority"
-          className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:pt-(--space-12)"
+          aria-label="Issue properties"
+          className="flex min-w-0 flex-col gap-(--space-5) xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:pt-(--space-12)"
         >
-          <PriorityFacts
-            score={issue.priorityScore}
-            algorithmVersion={issue.priorityAlgorithmVersion}
-            rank={position}
-            rows={[
-              { label: 'Severity', value: issue.severity },
-              {
-                label: 'Confidence',
-                value: CONFIDENCE_LABEL[issue.insight.confidence],
-              },
-              {
-                label: closed ? 'Was open for' : 'Open for',
-                value: formatOpenFor(
-                  issue.detectedAt,
-                  closedStep?.at ?? (closed ? issue.updatedAt : now),
-                ),
-              },
-              { label: 'Impact', value: impact ?? 'Not estimated' },
-            ]}
-          />
+          {properties('hidden xl:grid')}
+          <div className="flex flex-col gap-(--space-3) xl:border-t xl:border-(--color-border-subtle) xl:pt-(--space-5)">
+            <p className="text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]">
+              Worked out by OpsLens · read-only
+            </p>
+            <PriorityFacts
+              score={issue.priorityScore}
+              algorithmVersion={issue.priorityAlgorithmVersion}
+              rank={position}
+              rows={[
+                { label: 'Severity', value: issue.severity },
+                {
+                  label: 'Confidence',
+                  value: CONFIDENCE_LABEL[issue.insight.confidence],
+                },
+                {
+                  label: closed ? 'Was open for' : 'Open for',
+                  value: formatOpenFor(
+                    issue.detectedAt,
+                    closedStep?.at ?? (closed ? issue.updatedAt : now),
+                  ),
+                },
+                { label: 'Impact', value: impact ?? 'Not estimated' },
+              ]}
+            />
+          </div>
         </aside>
 
         {/* Activity — straight from the audit log. */}

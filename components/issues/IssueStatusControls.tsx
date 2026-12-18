@@ -33,8 +33,8 @@ type IssueStatusControlsProps = {
   /**
    * 'all' (default): every move as a row of buttons. 'progress': a quiet
    * "Change" menu with the moves that keep the issue open, for the Status
-   * fact on Issue Detail. 'close': "Mark resolved" and "Dismiss issue",
-   * each confirmed first, for Issue Detail's "Close the issue" block.
+   * fact on Issue Detail. 'close': "Resolve" and "Close: not a real issue",
+   * each confirmed first, for the properties panel on Issue Detail.
    */
   mode?: 'all' | 'progress' | 'close';
 };
@@ -54,7 +54,7 @@ const ACTIONS: {
   {
     status: 'Resolved',
     label: 'Resolve',
-    closeLabel: 'Mark resolved',
+    closeLabel: 'Resolve',
     confirm: {
       title: 'Resolve this issue?',
       description:
@@ -65,12 +65,12 @@ const ACTIONS: {
   {
     status: 'Dismissed',
     label: 'Dismiss',
-    closeLabel: 'Dismiss issue',
+    closeLabel: 'Close: not a real issue',
     confirm: {
-      title: 'Dismiss this issue?',
+      title: 'Close this as not a real issue?',
       description:
-        "This marks the issue as dismissed and can't be undone here — if the same pattern reappears, OpsLens will raise it as a new issue rather than reopening this one.",
-      confirmLabel: 'Dismiss issue',
+        "This closes the issue as dismissed and can't be undone here. If the same pattern comes back, OpsLens raises a new issue rather than reopening this one.",
+      confirmLabel: 'Close issue',
     },
   },
 ];
@@ -82,7 +82,7 @@ const STATUS_TOAST: Record<
   Acknowledged: 'Issue acknowledged',
   InProgress: 'Issue marked in progress',
   Resolved: 'Issue resolved',
-  Dismissed: 'Issue dismissed',
+  Dismissed: 'Issue closed as not a real issue',
 };
 
 export function IssueStatusControls({
