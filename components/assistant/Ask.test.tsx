@@ -266,20 +266,20 @@ describe('AnswerCoverage', () => {
     windowRows: 50,
     dataThrough: null,
     throughText: null,
+    stale: false,
     weakest: null,
     status: 'up-to-date',
     latestFile: null,
     ...o,
   });
 
-  it('lists only the types answers use, with gaps and files', () => {
+  it('lists only the types answers use, with rows and how far each runs', () => {
     render(
       <AnswerCoverage
-        fileTimes={new Map([['f1', 'Today 06:48']])}
         sources={[
           summary('deliveries', {
             status: 'gap',
-            latestFile: { id: 'f1', fileName: 'd.csv', importedAt: new Date() },
+            throughText: 'Through Sun 13 Sept',
             weakest: {
               field: 'deliveredAt',
               label: 'delivered date',
@@ -288,21 +288,56 @@ describe('AnswerCoverage', () => {
               share: 0.82,
             },
           }),
-          summary('orders', {}),
+          summary('orders', {
+            totalRows: 1,
+            status: 'up-to-date',
+            throughText: 'Through Today',
+          }),
           summary('complaints', { totalRows: 0, status: 'no-file' }),
           summary('payments', {}),
         ]}
       />,
     );
     expect(
-      screen.getByText('Today 06:48 · 18% missing a delivered date'),
+      screen.getByText(
+        '50 rows · Through Sun 13 Sept · 18% missing a delivered date',
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText('No file on record')).toBeInTheDocument();
+    expect(screen.getByText('1 row · Through Today')).toBeInTheDocument();
     expect(screen.getByText('No records yet')).toBeInTheDocument();
     expect(
       screen.getByText('Customers, Suppliers, Payments'),
     ).toBeInTheDocument();
     expect(screen.getByText('Not used for answers yet')).toBeInTheDocument();
+    expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();
+  });
+
+  it('marks out-of-date sources and says what that means for answers', () => {
+    render(
+      <AnswerCoverage
+        sources={[
+          summary('deliveries', {
+            status: 'out-of-date',
+            stale: true,
+            throughText: 'Through Sun 13 Sept · 96 days old',
+          }),
+          summary('orders', {
+            status: 'not-importable',
+            stale: true,
+            throughText: 'Through Sun 6 Sept · 103 days old',
+          }),
+        ]}
+      />,
+    );
+    expect(
+      screen.getByText('50 rows · Through Sun 13 Sept · 96 days old'),
+    ).toHaveClass('text-(--color-high)');
+    expect(screen.getByText(/2 sources are out of date/)).toHaveTextContent(
+      'where the data ends',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Upload newer files' }),
+    ).toHaveAttribute('href', '/data');
   });
 });
 
