@@ -2,7 +2,6 @@ import { AnswerCoverage } from '@/components/assistant/AnswerCoverage';
 import { AskView } from '@/components/assistant/AskView';
 import { starterQuestions } from '@/lib/assistant';
 import { getSession } from '@/lib/auth';
-import { formatFileTime } from '@/lib/data-sources';
 import { getSourceSummaries } from '@/lib/data-sources-data';
 import { db } from '@/lib/db';
 
@@ -40,26 +39,12 @@ export default async function AssistantPage({
     }),
   ]);
 
-  const fileTimes = new Map<string, string>();
-  for (const source of sources) {
-    if (source.latestFile) {
-      fileTimes.set(
-        source.latestFile.id,
-        formatFileTime(
-          source.latestFile.importedAt,
-          now,
-          organization.timezone ?? 'UTC',
-        ),
-      );
-    }
-  }
-
   return (
     <AskView
       organizationName={organization.name}
       starterQuestions={starterQuestions(topIssues.map((i) => i.title))}
       initialQuestion={seed?.slice(0, 1000)}
-      coverage={<AnswerCoverage sources={sources} fileTimes={fileTimes} />}
+      coverage={<AnswerCoverage sources={sources} />}
     />
   );
 }

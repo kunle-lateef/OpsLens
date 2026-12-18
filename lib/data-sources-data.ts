@@ -182,6 +182,8 @@ export type SourceSummary = {
   dataThrough: Date | null;
   /** "Through Sun 13 Sept · 95 days old"; null when it has no record date. */
   throughText: string | null;
+  /** Its newest record is older than STALE_AFTER_DAYS, whatever its status. */
+  stale: boolean;
   totalRows: number;
   windowRows: number;
   weakest: FieldGap | null;
@@ -211,21 +213,18 @@ export async function getSourceSummaries(
   return perType.map(({ type, totalRows, windowRows, counts }) => {
     const weakest = weakestField(type, counts);
     const dataThrough = throughByType[type.key] ?? null;
+    const stale = dataThrough !== null && isStale(now, dataThrough, timeZone);
     return {
       type,
       dataThrough,
       throughText: dataThrough
         ? describeSourceThrough(now, dataThrough, timeZone, type.snapshot)
         : null,
+      stale,
       totalRows,
       windowRows,
       weakest,
-      status: sourceStatus(
-        type,
-        totalRows,
-        weakest,
-        dataThrough !== null && isStale(now, dataThrough, timeZone),
-      ),
+      status: sourceStatus(type, totalRows, weakest, stale),
       latestFile: (type.entity && latest.get(type.entity)) || null,
     };
   });

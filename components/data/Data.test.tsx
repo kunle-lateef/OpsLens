@@ -29,6 +29,7 @@ function source(
     windowRows: 50,
     dataThrough: null,
     throughText: null,
+    stale: false,
     weakest: null,
     status: 'up-to-date',
     latestFile: null,
