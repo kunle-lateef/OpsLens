@@ -159,9 +159,13 @@ export default async function IssuesPage({
         <div className="flex min-h-0 flex-1">
           <IssueList
             heading={
-              query.sort === 'priority'
-                ? 'By priority'
-                : `By ${ISSUE_SORT_LABEL[query.sort].toLowerCase()}`
+              // A filtered list says so, so it never looks like the whole
+              // list (UX audit r4).
+              query.filter
+                ? `Showing ${listed.length} of ${inView.length} ${query.view} ${inView.length === 1 ? 'issue' : 'issues'} · ${QUICK_FILTER_LABEL[query.filter]}`
+                : query.sort === 'priority'
+                  ? 'By priority'
+                  : `By ${ISSUE_SORT_LABEL[query.sort].toLowerCase()}`
             }
             rows={rows}
             selectedId={selectedId}
