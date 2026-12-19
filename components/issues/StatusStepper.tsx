@@ -49,6 +49,7 @@ const STATE_TEXT: Record<StatusStep['state'], string> = {
   done: 'done',
   skipped: 'skipped',
   current: 'current step',
+  earlier: 'reached earlier, then moved back',
   upcoming: 'not yet',
 };
 
@@ -138,6 +139,9 @@ function DetailedStepper({
   steps: StepperStep[];
   className?: string;
 }) {
+  // "Now" sits above the current step's name (UX audit r3); the other
+  // columns keep an empty line so the names stay level.
+  const hasCurrent = steps.some((step) => step.state === 'current');
   return (
     <ol aria-label="Issue status" className={cn('grid grid-cols-5', className)}>
       {steps.map((step, index) => {
@@ -159,6 +163,7 @@ function DetailedStepper({
                       : 'border-(--color-success) bg-(--color-success)'),
                   step.state === 'current' &&
                     'border-(--color-brand-accent) bg-(--color-brand-tint-medium)',
+                  step.state === 'earlier' && 'border-(--color-success)',
                   (step.state === 'skipped' || step.state === 'upcoming') &&
                     'border-(--color-border-strong)',
                 )}
@@ -175,10 +180,18 @@ function DetailedStepper({
                 />
               )}
             </div>
+            {hasCurrent && (
+              <span
+                aria-hidden="true"
+                className="-mb-(--space-1) text-(--color-brand-accent) uppercase [font:var(--font-mono-caption)]"
+              >
+                {step.state === 'current' ? 'Now' : '\u00a0'}
+              </span>
+            )}
             <span
               className={cn(
                 'pr-(--space-2) [font:var(--font-caption)] sm:[font:var(--font-label-md)]',
-                reached
+                reached || step.state === 'earlier'
                   ? 'text-(--color-text-primary)'
                   : 'text-(--color-text-tertiary)',
                 step.status === 'Dismissed' && 'line-through',
@@ -188,7 +201,7 @@ function DetailedStepper({
               <span className="hidden sm:inline">{step.label}</span>
               <span className="sr-only">, {STATE_TEXT[step.state]}</span>
             </span>
-            <span className="hidden truncate pr-(--space-2) text-(--color-text-tertiary) [font:var(--font-caption)] sm:block">
+            <span className="hidden pr-(--space-2) text-(--color-text-tertiary) [font:var(--font-caption)] sm:line-clamp-2">
               {step.detail ?? '—'}
             </span>
           </li>

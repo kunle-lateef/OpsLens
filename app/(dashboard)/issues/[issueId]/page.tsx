@@ -31,6 +31,7 @@ import {
   describeActivity,
   formatOpenFor,
   issuePosition,
+  latestReopen,
   type StatusEvent,
 } from '@/lib/issue-detail';
 import {
@@ -165,17 +166,30 @@ export default async function IssueDetailPage({
     const status =
       entry.action === 'issue.status_changed' ? statusOf(entry.newValue) : null;
     return status
-      ? [{ status, at: entry.createdAt, by: actorName(entry) }]
+      ? [
+          {
+            status,
+            at: entry.createdAt,
+            by: actorName(entry),
+            from: statusOf(entry.previousValue),
+          },
+        ]
       : [];
   });
   const steps = buildStatusSteps(issue, statusEvents).map((step) => ({
     ...step,
     detail: step.at
-      ? [formatWhen(now, step.at, timeZone), step.by && firstName(step.by)]
+      ? [
+          step.state === 'earlier' && 'Earlier',
+          formatWhen(now, step.at, timeZone),
+          step.by && firstName(step.by),
+        ]
           .filter(Boolean)
           .join(' · ')
       : null,
   }));
+  // A move out of Resolved or Dismissed, said once under the steps (r3).
+  const reopen = latestReopen(issue.status, statusEvents);
   const closedStep = closed ? steps[steps.length - 1] : null;
 
   const signals = issue.insight.evidence.filter(
@@ -372,6 +386,18 @@ export default async function IssueDetailPage({
               steps={steps}
               className="pt-(--space-2)"
             />
+            {reopen && (
+              <p className="text-(--color-text-secondary) [font:var(--font-caption)]">
+                <span className="pr-(--space-2) font-semibold text-(--color-high)">
+                  Reopened
+                </span>
+                {formatWhen(now, reopen.at, timeZone)}
+                {reopen.by ? ` · ${firstName(reopen.by)}` : ''} moved it back
+                from {ISSUE_STATUS_LABEL[reopen.from]} to{' '}
+                {ISSUE_STATUS_LABEL[reopen.status]}. The full history is in
+                Activity.
+              </p>
+            )}
           </header>
 
           {/* Summary — OpsLens's reading of the evidence below. */}

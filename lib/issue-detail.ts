@@ -6,14 +6,21 @@ import type { IssueStatus } from '@prisma/client';
 // the open list. No database access, so all of it is unit-tested.
 
 /** One recorded status change, from the audit log. */
-export type StatusEvent = { status: IssueStatus; at: Date; by: string | null };
+export type StatusEvent = {
+  status: IssueStatus;
+  at: Date;
+  by: string | null;
+  /** The status it moved from, when the log recorded it. */
+  from?: IssueStatus | null;
+};
 
 /**
  * 'done' happened; 'skipped' was passed over (the issue jumped ahead or was
  * dismissed early), so it never shows as if it happened; 'current' is
- * where an open issue is now; 'upcoming' is still ahead.
+ * where an open issue is now; 'earlier' is a later step the issue reached
+ * before someone moved it back (UX audit r3); 'upcoming' is still ahead.
  */
-export type StepState = 'done' | 'skipped' | 'current' | 'upcoming';
+export type StepState = 'done' | 'skipped' | 'current' | 'earlier' | 'upcoming';
 
 export type StatusStep = {
   status: IssueStatus;
@@ -47,7 +54,9 @@ const STEP_LABEL: Record<IssueStatus, { label: string; shortLabel: string }> = {
  * "Dismissed" in place of "Resolved". Each step's time and person are the
  * latest audit-log move into that status; Detected is always OpsLens at
  * detection, even if the issue was later moved back to it. A step the issue passed without a recorded move is 'skipped',
- * never shown as done.
+ * never shown as done. A step past the current one that the audit log shows
+ * the issue reached before it was moved back is 'earlier', with that move's
+ * time and person; only recorded moves count, never a stored timestamp.
  */
 export function buildStatusSteps(
   issue: {
@@ -82,7 +91,7 @@ export function buildStatusSteps(
     const by = status === 'Detected' ? 'OpsLens' : latest ? latest.by : null;
 
     let state: StepState;
-    if (index > currentIndex) state = 'upcoming';
+    if (index > currentIndex) state = latest ? 'earlier' : 'upcoming';
     else if (index === currentIndex) state = isClosed ? 'done' : 'current';
     else state = at ? 'done' : 'skipped';
 
@@ -90,10 +99,43 @@ export function buildStatusSteps(
       status,
       ...STEP_LABEL[status],
       state,
-      at: state === 'upcoming' || state === 'skipped' ? null : at,
-      by: state === 'upcoming' || state === 'skipped' ? null : by,
+      at:
+        state === 'upcoming' || state === 'skipped'
+          ? null
+          : state === 'earlier'
+            ? latest!.at
+            : at,
+      by:
+        state === 'upcoming' || state === 'skipped'
+          ? null
+          : state === 'earlier'
+            ? latest!.by
+            : by,
     };
   });
+}
+
+const CLOSED: IssueStatus[] = ['Resolved', 'Dismissed'];
+
+/**
+ * The latest move out of Resolved or Dismissed, for the "Reopened" line
+ * under the steps (UX audit r3). Null while the issue is closed, or when it
+ * was never closed and moved back.
+ */
+export function latestReopen(
+  status: IssueStatus,
+  events: StatusEvent[],
+): (StatusEvent & { from: IssueStatus }) | null {
+  if (CLOSED.includes(status)) return null;
+  const reopen = events
+    .filter(
+      (event): event is StatusEvent & { from: IssueStatus } =>
+        !!event.from &&
+        CLOSED.includes(event.from) &&
+        !CLOSED.includes(event.status),
+    )
+    .sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+  return reopen ?? null;
 }
 
 /**

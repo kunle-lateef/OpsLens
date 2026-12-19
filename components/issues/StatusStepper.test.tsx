@@ -84,6 +84,24 @@ describe('StatusStepper detailed', () => {
     expect(items[3]).toHaveTextContent('today, 11:42 · Tunde');
   });
 
+  it('labels the current step Now and says a moved-back step was reached earlier', () => {
+    const reopened = [
+      ...steps.slice(0, 3),
+      { ...steps[3], state: 'current' as const },
+      {
+        ...steps[4],
+        state: 'earlier' as const,
+        detail: 'Earlier · Tue 16:05 · Tunde',
+      },
+    ];
+    render(<StatusStepper status="InProgress" steps={reopened} />);
+    const items = screen.getAllByRole('listitem');
+    expect(items[3]).toHaveTextContent('Now');
+    expect(items[4]).toHaveTextContent('reached earlier, then moved back');
+    expect(items[4]).toHaveTextContent('Earlier · Tue 16:05 · Tunde');
+    expect(items[4]).not.toHaveAttribute('aria-current');
+  });
+
   it('never presents a skipped step as done', () => {
     render(<StatusStepper status="InProgress" steps={[...steps]} />);
     const reviewed = screen.getAllByRole('listitem')[1];
