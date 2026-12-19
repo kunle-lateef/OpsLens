@@ -8,8 +8,10 @@ import {
   issueQuestions,
   resolveAnswerRefs,
   starterQuestions,
+  dataQuestions,
   type Fact,
 } from './assistant';
+import type { AssistantCounts } from './assistant-facts';
 
 const facts: Fact[] = [
   {
@@ -101,20 +103,102 @@ describe('answerSources / answerPlainText', () => {
   });
 });
 
-describe('starterQuestions', () => {
-  it('builds questions from issue titles and tops up with examples', () => {
-    expect(starterQuestions(['Delivery delays rising.'])).toEqual([
+// Figures with nothing worth asking about: no rise, no overdue, no low stock.
+const quiet: AssistantCounts = {
+  health: { score: null, version: null },
+  deliveries: { delayedThisWeek: 2, delayedLastWeek: 2 },
+  orders: { thisWeek: 10, lastWeek: 10 },
+  complaints: { thisWeek: 1, lastWeek: 1, byCategory: [] },
+  invoices: { overdueByCurrency: [], largestOverdue: [] },
+  inventory: { lines: 5, atOrBelowReorder: 0, atZero: 0 },
+  recordsThrough: [],
+};
+
+describe('starterQuestions (UX audit a3)', () => {
+  it('puts the top issue first, then what the figures show', () => {
+    expect(
+      starterQuestions(['Delivery delays rising.', 'Stock-outs'], {
+        ...quiet,
+        deliveries: { delayedThisWeek: 14, delayedLastWeek: 6 },
+        complaints: {
+          ...quiet.complaints,
+          byCategory: [{ category: 'Damaged items', count: 9 }],
+        },
+      }),
+    ).toEqual([
       'What’s behind “Delivery delays rising”?',
-      'Why are deliveries late this week?',
-      'Which invoices are overdue?',
+      'Why did late deliveries rise this week?',
+      'Why are customers complaining about damaged items?',
     ]);
-    expect(starterQuestions([])).toHaveLength(3);
+  });
+
+  it('fills spare slots with more issues, never fixed examples', () => {
+    expect(starterQuestions(['A', 'B', 'C'], quiet)).toEqual([
+      'What’s behind “A”?',
+      'What’s behind “B”?',
+      'What’s behind “C”?',
+    ]);
+    expect(starterQuestions([], quiet)).toEqual([]);
   });
 
   it('shortens long titles', () => {
-    const [question] = starterQuestions(['x'.repeat(120)]);
+    const [question] = starterQuestions(['x'.repeat(120)], quiet);
     expect(question.length).toBeLessThanOrEqual(90);
     expect(question).toContain('…');
+  });
+});
+
+describe('dataQuestions', () => {
+  it('needs at least 3 more and a quarter more to call it a rise', () => {
+    const late = (now: number, before: number) =>
+      dataQuestions({
+        ...quiet,
+        deliveries: { delayedThisWeek: now, delayedLastWeek: before },
+      });
+    expect(late(5, 2)).toEqual(['Why did late deliveries rise this week?']);
+    expect(late(4, 2)).toEqual([]); // only 2 more
+    expect(late(23, 20)).toEqual([]); // 3 more, but not a quarter more
+  });
+
+  it('asks why orders are down only when they fell by the same rule', () => {
+    expect(
+      dataQuestions({ ...quiet, orders: { thisWeek: 6, lastWeek: 10 } }),
+    ).toEqual(['Why are orders down this week?']);
+    expect(
+      dataQuestions({ ...quiet, orders: { thisWeek: 10, lastWeek: 6 } }),
+    ).toEqual([]);
+  });
+
+  it('needs 3 complaints in a category to ask about it', () => {
+    const byCategory = (count: number) =>
+      dataQuestions({
+        ...quiet,
+        complaints: {
+          ...quiet.complaints,
+          byCategory: [{ category: 'Late delivery', count }],
+        },
+      });
+    expect(byCategory(3)).toEqual([
+      'Why are customers complaining about late delivery?',
+    ]);
+    expect(byCategory(2)).toEqual([]);
+  });
+
+  it('asks about overdue invoices and low stock only when there are some', () => {
+    expect(
+      dataQuestions({
+        ...quiet,
+        invoices: {
+          overdueByCurrency: [{ currency: 'USD', amount: 175, count: 5 }],
+          largestOverdue: [],
+        },
+        inventory: { lines: 5, atOrBelowReorder: 1, atZero: 0 },
+      }),
+    ).toEqual([
+      'Who owes the most on overdue invoices?',
+      'Is stock running low anywhere?',
+    ]);
+    expect(dataQuestions(quiet)).toEqual([]);
   });
 });
 
