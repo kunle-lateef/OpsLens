@@ -31,7 +31,8 @@ const VIEW_LABEL: Record<IssueView, string> = {
  * right, then one row of quick filters. Everything is a link, so the
  * choices live in the URL and work without JavaScript. Selecting the active
  * filter again clears it. Filters with nothing to show are hidden, except
- * the active one.
+ * the active one. The row is labelled "Filter" and offers "Clear filter"
+ * while one is on (UX audit r4).
  */
 export function IssuesToolbar({
   query,
@@ -86,8 +87,14 @@ export function IssuesToolbar({
       {visibleFilters.length > 0 && (
         <nav
           aria-label="Quick filters"
-          className="flex [scrollbar-width:none] gap-(--space-2) overflow-x-auto border-b border-(--color-border-subtle) px-(--space-6) py-(--space-3)"
+          className="flex [scrollbar-width:none] items-center gap-(--space-2) overflow-x-auto border-b border-(--color-border-subtle) px-(--space-6) py-(--space-3)"
         >
+          <span
+            aria-hidden="true"
+            className="shrink-0 pr-(--space-1) text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]"
+          >
+            Filter
+          </span>
           {visibleFilters.map((filter) => {
             const isActive = query.filter === filter;
             return (
@@ -101,6 +108,15 @@ export function IssuesToolbar({
               </FilterChip>
             );
           })}
+          {query.filter && (
+            <Link
+              href={issuesHref(query, { filter: null })}
+              scroll={false}
+              className="shrink-0 rounded-(--radius-sm) px-(--space-1) whitespace-nowrap text-(--color-brand-accent) [font:var(--font-label-md)] hover:underline focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none"
+            >
+              Clear filter
+            </Link>
+          )}
         </nav>
       )}
     </div>

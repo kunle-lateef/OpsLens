@@ -252,6 +252,7 @@ export default async function TimelinePage({
           <FilterChip
             href={timelineHref(query, { department: null })}
             active={query.department === null}
+            activeText="showing all"
           >
             All
           </FilterChip>
