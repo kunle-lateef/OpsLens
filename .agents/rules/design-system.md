@@ -275,7 +275,7 @@ Variants: `chain` (default) — boxes joined by arrows down to the outcome; `lis
 
 Reflects an `Issue`'s lifecycle (`Detected → Reviewed → Acknowledged → InProgress → Resolved/Dismissed`) using the `IssueStatus` token mapping above.
 
-Without `steps` it renders the compact inline list. With `steps` it renders Issue Detail's detailed stepper (Figma `291:397`): a dot and line per step, with who moved it and when. Dismissed stays a separate terminal branch, never a step on the line.
+Without `steps` it renders the compact inline list. With `steps` it renders Issue Detail's detailed stepper (Figma `291:397`): a dot and line per step, with who moved it and when. Dismissed stays a separate terminal branch, never a step on the line. The current step has "Now" above its name. A step past the current one that the audit log shows the issue reached before someone moved it back is `earlier`: an outlined success dot and "Earlier · when · who", never drawn as done; details wrap to two lines rather than truncate. When the latest move was out of Resolved or Dismissed, one "Reopened" line under the steps says when, who, and from and to which status (`latestReopen` in `lib/issue-detail.ts`; UX audit r3, Figma `356:4745`).
 
 ### RecommendationCard
 

@@ -7,6 +7,7 @@ import {
   formatChange,
   formatOpenFor,
   issuePosition,
+  latestReopen,
 } from '@/lib/issue-detail';
 
 const detectedAt = new Date('2026-11-23T05:10:00Z');
@@ -164,6 +165,70 @@ describe('buildStatusSteps after a reset', () => {
       { status: 'Detected', at: new Date('2026-11-30T08:00:00Z'), by: 'Ada' },
     ]);
     expect(steps[0]).toMatchObject({ at: detectedAt, by: 'OpsLens' });
+  });
+});
+
+describe('buildStatusSteps after a reopen (UX audit r3)', () => {
+  const events = [
+    {
+      status: 'InProgress' as const,
+      at: new Date('2026-11-23T10:42:00Z'),
+      by: 'Tunde',
+      from: 'Detected' as const,
+    },
+    {
+      status: 'Resolved' as const,
+      at: new Date('2026-11-24T15:05:00Z'),
+      by: 'Tunde',
+      from: 'InProgress' as const,
+    },
+    {
+      status: 'Acknowledged' as const,
+      at: new Date('2026-11-25T08:20:00Z'),
+      by: 'Funmi',
+      from: 'Resolved' as const,
+    },
+  ];
+
+  it('keeps steps reached before the move back as earlier, not upcoming', () => {
+    const steps = buildStatusSteps(
+      {
+        ...base,
+        status: 'Acknowledged',
+        resolvedAt: new Date('2026-11-24T15:05:00Z'),
+      },
+      events,
+    );
+    expect(steps.map((s) => s.state)).toEqual([
+      'done',
+      'skipped',
+      'current',
+      'earlier',
+      'earlier',
+    ]);
+    expect(steps[4]).toMatchObject({ at: events[1].at, by: 'Tunde' });
+  });
+
+  it('leaves a later step blank when no move into it was recorded', () => {
+    const steps = buildStatusSteps(
+      {
+        ...base,
+        status: 'Detected',
+        resolvedAt: new Date('2026-11-24T15:05:00Z'),
+      },
+      [],
+    );
+    expect(steps[4]).toMatchObject({ state: 'upcoming', at: null });
+  });
+
+  it('finds the latest move out of Resolved or Dismissed', () => {
+    expect(latestReopen('Acknowledged', events)).toMatchObject({
+      from: 'Resolved',
+      status: 'Acknowledged',
+      by: 'Funmi',
+    });
+    expect(latestReopen('Resolved', events)).toBeNull();
+    expect(latestReopen('InProgress', events.slice(0, 2))).toBeNull();
   });
 });
 
