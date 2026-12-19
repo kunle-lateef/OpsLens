@@ -60,6 +60,11 @@ type SeverityBadgeProps = {
   /** IssueSeverity ('Critical'|'High'|'Medium'|'Low') or NotificationSeverity (same, with 'Informational' instead of 'Low') — see code-style.md for why these stay distinct enums. */
   severity: Severity;
   variant?: 'filled' | 'inline' | 'icon';
+  /**
+   * Say "High severity" rather than "High" where the badge stands alone
+   * beside other High/Medium/Low words (Issue Detail's header, UX audit t7).
+   */
+  withNoun?: boolean;
   className?: string;
 };
 
@@ -88,6 +93,7 @@ type SeverityBadgeProps = {
 export function SeverityBadge({
   severity,
   variant = 'filled',
+  withNoun = false,
   className,
 }: SeverityBadgeProps) {
   const config = SEVERITY_CONFIG[severity];
@@ -116,7 +122,7 @@ export function SeverityBadge({
       >
         <Icon size={variant === 'filled' ? 12 : variant === 'icon' ? 16 : 14} />
       </span>
-      {variant !== 'icon' && severity}
+      {variant !== 'icon' && (withNoun ? config.label : severity)}
     </span>
   );
 }
