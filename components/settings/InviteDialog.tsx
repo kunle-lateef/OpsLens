@@ -149,8 +149,13 @@ export function InviteDialog({ roles }: { roles: RoleName[] }) {
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit" size="sm" disabled={isPending}>
-                {isPending ? 'Creating…' : 'Create invite link'}
+              <Button
+                type="submit"
+                size="sm"
+                pending={isPending}
+                pendingLabel="Creating…"
+              >
+                Create invite link
               </Button>
             </DialogFooter>
           </form>

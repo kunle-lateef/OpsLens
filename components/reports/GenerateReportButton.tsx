@@ -41,16 +41,14 @@ export function GenerateReportButton({
     <div className="flex flex-col gap-(--space-2)">
       <Button
         onClick={handleClick}
-        disabled={isPending}
-        aria-busy={isPending}
+        pending={isPending}
+        pendingLabel="Writing the report…"
         variant={variant === 'quiet' ? 'secondary' : 'primary'}
         size={variant === 'quiet' ? 'sm' : 'md'}
       >
-        {isPending
-          ? 'Writing the report…'
-          : earlierWeek
-            ? `Report on ${earlierWeek.label}`
-            : 'Write this week’s report'}
+        {earlierWeek
+          ? `Report on ${earlierWeek.label}`
+          : 'Write this week’s report'}
       </Button>
       {variant === 'quiet' && !error && (
         <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">

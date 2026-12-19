@@ -140,15 +140,19 @@ export function ImportReviewActions({
         variant="secondary"
         onClick={() => run('back')}
         disabled={pending !== null}
+        pending={pending === 'back'}
+        pendingLabel="Opening…"
       >
-        {pending === 'back' ? 'Opening…' : 'Back to columns'}
+        Back to columns
       </Button>
       {willImport !== null && (
         <Button
           onClick={() => run('import')}
           disabled={pending !== null || willImport === 0}
+          pending={pending === 'import'}
+          pendingLabel="Starting import…"
         >
-          {pending === 'import' ? 'Starting import…' : `Import ${rows}`}
+          {`Import ${rows}`}
         </Button>
       )}
     </div>

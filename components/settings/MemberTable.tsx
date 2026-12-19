@@ -198,10 +198,11 @@ function RemoveMember({ id, label }: { id: string; label: string }) {
           <Button
             type="button"
             size="sm"
-            disabled={isPending}
+            pending={isPending}
+            pendingLabel="Removing…"
             onClick={confirm}
           >
-            {isPending ? 'Removing…' : 'Remove'}
+            Remove
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,4 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority';
+import type { ReactNode } from 'react';
+
+import { Loader2 } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
 
 // Exported so a Next <Link> can take button styling directly instead of
@@ -28,13 +31,69 @@ export const buttonVariants = cva(
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
   VariantProps<typeof buttonVariants> & {
     className?: string;
+    /**
+     * While a server action runs: the button disables itself, shows a
+     * spinner and `pendingLabel` ("Accepting…"), keeps its width and tells
+     * screen readers it's busy (UX audit r5). In a row of choices, set it
+     * only on the one that was pressed.
+     */
+    pending?: boolean;
+    pendingLabel?: ReactNode;
   };
 
-export function Button({ variant, size, className, ...props }: ButtonProps) {
+export function Button({
+  variant,
+  size,
+  className,
+  pending = false,
+  pendingLabel,
+  disabled,
+  children,
+  ...props
+}: ButtonProps) {
   return (
     <button
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(
+        buttonVariants({ variant, size }),
+        // The pressed button stays at full strength while it works.
+        pending && 'disabled:opacity-100',
+        className,
+      )}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       {...props}
-    />
+    >
+      {pendingLabel === undefined && !pending ? (
+        children
+      ) : (
+        // Both labels share one grid cell, so the wider one sets the width
+        // and the button doesn't jump when it starts working.
+        <span className="inline-grid items-center justify-items-center">
+          <span
+            aria-hidden={pending || undefined}
+            className={cn(
+              'col-start-1 row-start-1 inline-flex items-center gap-(--space-1-5)',
+              pending && 'invisible',
+            )}
+          >
+            {children}
+          </span>
+          <span
+            aria-hidden={!pending || undefined}
+            className={cn(
+              'col-start-1 row-start-1 inline-flex items-center gap-(--space-1-5)',
+              !pending && 'invisible',
+            )}
+          >
+            <Loader2
+              size={14}
+              aria-hidden="true"
+              className="shrink-0 animate-spin motion-reduce:animate-none"
+            />
+            {pendingLabel ?? children}
+          </span>
+        </span>
+      )}
+    </button>
   );
 }

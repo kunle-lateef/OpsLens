@@ -112,7 +112,7 @@ describe('RecommendationCard', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it('disables all four actions while a decision is in flight', async () => {
+  it('disables all four actions while a decision is in flight, and says which one is saving', async () => {
     let resolveDecision: (value: { ok: true; data: null }) => void = () => {};
     mockedDecide.mockReturnValue(
       new Promise((resolve) => {
@@ -127,7 +127,13 @@ describe('RecommendationCard', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
     });
-    expect(screen.getByRole('button', { name: 'Modify' })).toBeDisabled();
+    // Only the pressed button says it's working (UX audit r5).
+    const pressed = screen.getByRole('button', { name: 'Saving…' });
+    expect(pressed).toBeDisabled();
+    expect(pressed).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'Accept' })).not.toHaveAttribute(
+      'aria-busy',
+    );
     expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeDisabled();
 

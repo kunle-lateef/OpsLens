@@ -100,10 +100,11 @@ function ResetPasswordForm() {
         )}
         <Button
           type="submit"
-          disabled={isSubmitting}
+          pending={isSubmitting}
+          pendingLabel="Resetting…"
           className="mt-(--space-2)"
         >
-          {isSubmitting ? 'Resetting...' : 'Reset password'}
+          Reset password
         </Button>
       </form>
     </Card>

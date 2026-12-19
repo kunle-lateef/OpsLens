@@ -69,8 +69,13 @@ export function AcceptInviteForm({ token }: { token: string }) {
           {formError}
         </p>
       )}
-      <Button type="submit" disabled={isSubmitting} className="mt-(--space-2)">
-        {isSubmitting ? 'Joining…' : 'Join workspace'}
+      <Button
+        type="submit"
+        pending={isSubmitting}
+        pendingLabel="Joining…"
+        className="mt-(--space-2)"
+      >
+        Join workspace
       </Button>
     </form>
   );

@@ -46,6 +46,14 @@ const STATUS_LABEL: Record<RecommendationData['status'], string> = {
 
 export type Decision = 'Accepted' | 'Rejected' | 'Modified' | 'Dismissed';
 
+/** What the pressed decision button says while it saves (UX audit r5). */
+export const DECISION_PENDING: Record<Decision, string> = {
+  Accepted: 'Accepting…',
+  Modified: 'Saving…',
+  Rejected: 'Rejecting…',
+  Dismissed: 'Dismissing…',
+};
+
 /**
  * Records a decision on a recommendation, shared by the card and Issue
  * Detail's mobile decision bar so both behave the same. The server enforces
@@ -55,9 +63,11 @@ export function useRecommendationDecision(recommendationId: string) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<Decision | null>(null);
 
   function decide(decision: Decision) {
     setError(null);
+    setPressed(decision);
     startTransition(async () => {
       const result = await decideOnRecommendation({
         recommendationId,
@@ -72,7 +82,16 @@ export function useRecommendationDecision(recommendationId: string) {
     });
   }
 
-  return { decide, isPending, error };
+  /** Only the pressed button shows it's working; the rest just disable. */
+  function buttonState(decision: Decision) {
+    return {
+      disabled: isPending,
+      pending: isPending && pressed === decision,
+      pendingLabel: DECISION_PENDING[decision],
+    };
+  }
+
+  return { decide, isPending, error, buttonState };
 }
 
 /**
@@ -100,7 +119,7 @@ export function RecommendationCard({
   decidedNote?: string;
   className?: string;
 }) {
-  const { decide, isPending, error } = useRecommendationDecision(
+  const { decide, error, buttonState } = useRecommendationDecision(
     recommendation.id,
   );
 
@@ -222,7 +241,7 @@ export function RecommendationCard({
           <div className="flex flex-wrap gap-(--space-2)">
             <Button
               size="sm"
-              disabled={isPending}
+              {...buttonState('Accepted')}
               onClick={() => decide('Accepted')}
               className={cn(isDecision && 'max-md:hidden')}
             >
@@ -231,7 +250,7 @@ export function RecommendationCard({
             <Button
               size="sm"
               variant="secondary"
-              disabled={isPending}
+              {...buttonState('Modified')}
               onClick={() => decide('Modified')}
               className={cn(isDecision && 'max-md:hidden')}
             >
@@ -240,7 +259,7 @@ export function RecommendationCard({
             <Button
               size="sm"
               variant="ghost"
-              disabled={isPending}
+              {...buttonState('Rejected')}
               onClick={() => decide('Rejected')}
               className={cn(isDecision && 'max-md:hidden')}
             >
@@ -249,7 +268,7 @@ export function RecommendationCard({
             <Button
               size="sm"
               variant="ghost"
-              disabled={isPending}
+              {...buttonState('Dismissed')}
               onClick={() => decide('Dismissed')}
               className={cn(isPlain && 'ml-auto')}
             >

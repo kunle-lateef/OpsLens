@@ -134,8 +134,14 @@ export function WorkspaceForm({
       )}
       {canEdit && (
         <div className="flex gap-(--space-2)">
-          <Button type="submit" size="sm" disabled={!isDirty || isPending}>
-            {isPending ? 'Saving…' : 'Save changes'}
+          <Button
+            type="submit"
+            size="sm"
+            disabled={!isDirty}
+            pending={isPending}
+            pendingLabel="Saving…"
+          >
+            Save changes
           </Button>
           <Button
             type="button"

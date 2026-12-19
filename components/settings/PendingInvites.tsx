@@ -57,7 +57,8 @@ function InviteRow({
         type="button"
         size="sm"
         variant="ghost"
-        disabled={isPending}
+        pending={isPending}
+        pendingLabel="Cancelling…"
         aria-label={`Cancel invite for ${invite.email}`}
         onClick={() =>
           startTransition(async () => {

@@ -97,10 +97,11 @@ export default function SignUpPage() {
           )}
           <Button
             type="submit"
-            disabled={isSubmitting}
+            pending={isSubmitting}
+            pendingLabel="Creating workspace…"
             className="mt-(--space-2)"
           >
-            {isSubmitting ? 'Creating workspace...' : 'Create workspace'}
+            Create workspace
           </Button>
           <p className="text-center text-(--color-text-tertiary) [font:var(--font-caption)]">
             By creating a workspace, you agree to OpsLens&apos;s{' '}
@@ -108,10 +109,7 @@ export default function SignUpPage() {
               Terms
             </Link>{' '}
             and{' '}
-            <Link
-              href="/privacy"
-              className="hover:text-(--color-text-primary)"
-            >
+            <Link href="/privacy" className="hover:text-(--color-text-primary)">
               Privacy Policy
             </Link>
             .
