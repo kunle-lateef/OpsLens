@@ -37,3 +37,27 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 });
+
+describe('Button working state (UX audit r5)', () => {
+  it('disables itself, says what it is doing and reports busy', () => {
+    render(
+      <Button pending pendingLabel="Accepting…">
+        Accept
+      </Button>,
+    );
+    const button = screen.getByRole('button', { name: 'Accepting…' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('keeps its plain label and stays usable when not pending', () => {
+    render(
+      <Button pending={false} pendingLabel="Accepting…">
+        Accept
+      </Button>,
+    );
+    const button = screen.getByRole('button', { name: 'Accept' });
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-busy');
+  });
+});

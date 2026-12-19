@@ -46,14 +46,17 @@ type IssueStatusControlsProps = {
 const ACTIONS: {
   status: 'Acknowledged' | 'InProgress' | 'Resolved' | 'Dismissed';
   label: string;
+  /** What its button says while the move saves (UX audit r5). */
+  pendingLabel: string;
   closeLabel?: string;
   confirm?: { title: string; description: string; confirmLabel: string };
 }[] = [
-  { status: 'Acknowledged', label: 'Acknowledge' },
-  { status: 'InProgress', label: 'Start progress' },
+  { status: 'Acknowledged', label: 'Acknowledge', pendingLabel: 'Saving…' },
+  { status: 'InProgress', label: 'Start progress', pendingLabel: 'Saving…' },
   {
     status: 'Resolved',
     label: 'Resolve',
+    pendingLabel: 'Resolving…',
     closeLabel: 'Resolve',
     confirm: {
       title: 'Resolve this issue?',
@@ -65,6 +68,7 @@ const ACTIONS: {
   {
     status: 'Dismissed',
     label: 'Dismiss',
+    pendingLabel: 'Closing…',
     closeLabel: 'Close: not a real issue',
     confirm: {
       title: 'Close this as not a real issue?',
@@ -93,6 +97,7 @@ export function IssueStatusControls({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<string | null>(null);
 
   if (status === 'Resolved' || status === 'Dismissed') {
     return null;
@@ -102,6 +107,7 @@ export function IssueStatusControls({
     nextStatus: 'Acknowledged' | 'InProgress' | 'Resolved' | 'Dismissed',
   ) {
     setError(null);
+    setPressed(nextStatus);
     startTransition(async () => {
       const result = await updateIssueStatus({ issueId, status: nextStatus });
       if (!result.ok) {
@@ -177,6 +183,8 @@ export function IssueStatusControls({
                     action.status === 'Dismissed' ? 'ghost' : 'secondary'
                   }
                   disabled={isPending}
+                  pending={isPending && pressed === action.status}
+                  pendingLabel={action.pendingLabel}
                 >
                   {mode === 'close'
                     ? (action.closeLabel ?? action.label)
@@ -212,6 +220,8 @@ export function IssueStatusControls({
               size="sm"
               variant="secondary"
               disabled={isPending}
+              pending={isPending && pressed === action.status}
+              pendingLabel={action.pendingLabel}
               onClick={() => handleClick(action.status)}
             >
               {action.label}

@@ -14,7 +14,7 @@ export function MobileDecisionBar({
 }: {
   recommendation: { id: string; title: string };
 }) {
-  const { decide, isPending, error } = useRecommendationDecision(
+  const { decide, error, buttonState } = useRecommendationDecision(
     recommendation.id,
   );
 
@@ -38,21 +38,21 @@ export function MobileDecisionBar({
       <div className="flex gap-(--space-2)">
         <Button
           variant="ghost"
-          disabled={isPending}
+          {...buttonState('Rejected')}
           onClick={() => decide('Rejected')}
         >
           Reject
         </Button>
         <Button
           variant="secondary"
-          disabled={isPending}
+          {...buttonState('Modified')}
           onClick={() => decide('Modified')}
         >
           Modify
         </Button>
         <Button
           className="flex-1"
-          disabled={isPending}
+          {...buttonState('Accepted')}
           onClick={() => decide('Accepted')}
         >
           Accept

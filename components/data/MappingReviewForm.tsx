@@ -398,8 +398,13 @@ export function MappingReviewForm({
           </p>
         )}
         <CancelImportButton dataImportId={dataImportId} />
-        <Button onClick={handleConfirm} disabled={!canImport || isSubmitting}>
-          {isSubmitting ? 'Checking the file…' : 'Continue to review'}
+        <Button
+          onClick={handleConfirm}
+          disabled={!canImport}
+          pending={isSubmitting}
+          pendingLabel="Checking the file…"
+        >
+          Continue to review
         </Button>
       </div>
     </div>

@@ -76,10 +76,11 @@ export default function ForgotPasswordPage() {
               )}
               <Button
                 type="submit"
-                disabled={isSubmitting}
+                pending={isSubmitting}
+                pendingLabel="Sending…"
                 className="mt-(--space-2)"
               >
-                {isSubmitting ? 'Sending...' : 'Send reset link'}
+                Send reset link
               </Button>
             </form>
           </>

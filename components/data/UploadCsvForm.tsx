@@ -147,12 +147,12 @@ export function CsvDropZone() {
       <p className="text-(--color-text-tertiary) [font:var(--font-caption)] max-sm:hidden">
         or
       </p>
-      <Button onClick={() => inputRef.current?.click()} disabled={busy}>
-        {stage === 'uploading'
-          ? 'Uploading…'
-          : stage === 'starting'
-            ? 'Reading the file…'
-            : 'Choose a file'}
+      <Button
+        onClick={() => inputRef.current?.click()}
+        pending={busy}
+        pendingLabel={stage === 'starting' ? 'Reading the file…' : 'Uploading…'}
+      >
+        Choose a file
       </Button>
       <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">
         CSV with a header row · up to 10 MB

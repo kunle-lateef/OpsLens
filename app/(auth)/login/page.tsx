@@ -89,10 +89,11 @@ function LoginForm() {
         )}
         <Button
           type="submit"
-          disabled={isSubmitting}
+          pending={isSubmitting}
+          pendingLabel="Signing in…"
           className="mt-(--space-2)"
         >
-          {isSubmitting ? 'Signing in...' : 'Sign in'}
+          Sign in
         </Button>
       </form>
       <div className="mt-(--space-4) flex items-center justify-between">
