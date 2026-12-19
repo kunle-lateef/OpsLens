@@ -1,10 +1,9 @@
 import { cn } from '@/lib/cn';
-import { priorityLabelForScore } from '@/lib/prioritization';
 
 type PriorityFactsProps = {
   score: number | null;
   algorithmVersion: number | null;
-  /** The issue's place in the open list, ranked by priority. */
+  /** The issue's place in the open list, ranked by priority; null once closed. */
   rank: { position: number; total: number } | null;
   /** Context beside the label: severity, confidence, open for, impact. */
   rows: { label: string; value: string }[];
@@ -12,10 +11,11 @@ type PriorityFactsProps = {
 };
 
 /**
- * The priority block in Issue Detail's side rail (Figma 300:442). Users see
- * the label (Critical/High/Medium/Low), never the raw score — see
- * lib/prioritization.ts. The score comes from a fixed, versioned formula,
- * set when the issue is raised, and the block says so.
+ * The priority block in Issue Detail's side rail (Figma 300:442, 354:4592).
+ * Priority reads as a rank in the open list ("#2 of 7 open issues"), never
+ * High/Medium/Low, which belong to severity and confidence (UX audit t7),
+ * and never the raw score. The rank comes from a fixed, versioned formula
+ * (lib/prioritization.ts), and the block says so.
  */
 export function PriorityFacts({
   score,
@@ -39,19 +39,24 @@ export function PriorityFacts({
         <span
           className={cn(
             '[font:var(--font-h2)]',
-            score === null
-              ? 'text-(--color-text-tertiary)'
-              : 'text-(--color-text-primary)',
+            rank
+              ? 'text-(--color-text-primary)'
+              : 'text-(--color-text-tertiary)',
           )}
         >
-          {score === null ? 'Not scored' : priorityLabelForScore(score)}
+          {rank
+            ? `#${rank.position}`
+            : score === null
+              ? 'Not scored'
+              : 'Not ranked'}
         </span>
-        {rank && (
-          <span className="text-(--color-text-secondary) [font:var(--font-caption)]">
-            #{rank.position} of {rank.total} open{' '}
-            {rank.total === 1 ? 'issue' : 'issues'}
-          </span>
-        )}
+        <span className="text-(--color-text-secondary) [font:var(--font-caption)]">
+          {rank
+            ? `of ${rank.total} open ${rank.total === 1 ? 'issue' : 'issues'}`
+            : score === null
+              ? null
+              : 'closed'}
+        </span>
       </p>
 
       <dl className="flex flex-col gap-(--space-2) pt-(--space-1)">
@@ -71,7 +76,7 @@ export function PriorityFacts({
       <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">
         {score === null
           ? 'No priority score was recorded for this issue, so it’s listed after scored ones.'
-          : `Worked out by a fixed formula when the issue was raised, not by AI${
+          : `Ranked by a fixed formula when the issue was raised, not by AI${
               algorithmVersion ? ` · method v${algorithmVersion}` : ''
             }`}
       </p>

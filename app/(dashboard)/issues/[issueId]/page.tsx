@@ -337,7 +337,11 @@ export default async function IssueDetailPage({
 
             <div className="flex flex-wrap items-center gap-x-(--space-3) gap-y-(--space-2)">
               <div className="flex flex-wrap items-center gap-(--space-1-5) text-(--color-text-secondary) [font:var(--font-caption)]">
-                <SeverityBadge severity={issue.severity} variant="inline" />
+                <SeverityBadge
+                  severity={issue.severity}
+                  variant="inline"
+                  withNoun
+                />
                 {department && <span>· {department}</span>}
                 <ConfidenceTag confidence={issue.insight.confidence} />
               </div>

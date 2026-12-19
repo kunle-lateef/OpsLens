@@ -42,4 +42,9 @@ describe('SeverityBadge icon variant', () => {
     expect(badge).not.toHaveTextContent('Critical');
     expect(badge).toHaveAttribute('title', 'Critical');
   });
+
+  it('names itself as severity where asked, so it is not read as priority', () => {
+    render(<SeverityBadge severity="High" variant="inline" withNoun />);
+    expect(screen.getByRole('status')).toHaveTextContent('High severity');
+  });
 });
