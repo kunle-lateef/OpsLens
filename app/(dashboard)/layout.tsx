@@ -14,6 +14,7 @@ import {
   countUnreadNotifications,
   listRecentNotifications,
 } from '@/lib/notifications';
+import { getSetupChecklist } from '@/lib/setup-checklist-data';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { Toaster } from '@/components/ui/Toaster';
 
@@ -34,6 +35,10 @@ export default async function DashboardLayout({
   const { organizationId } = session.user;
 
   const now = new Date();
+  const searchActions = {
+    canUpload: hasMinimumRole(session.user.roleName, RoleName.Analyst),
+    canInvite: isAdmin(session.user.roleName),
+  };
   const [
     organization,
     openIssueCount,
@@ -41,6 +46,7 @@ export default async function DashboardLayout({
     lastImportAt,
     notifications,
     unreadNotificationCount,
+    setupChecklist,
   ] = await Promise.all([
     db.organization.findUnique({
       where: { id: organizationId },
@@ -53,7 +59,15 @@ export default async function DashboardLayout({
     getLastImportAt(organizationId),
     listRecentNotifications(organizationId),
     countUnreadNotifications(organizationId),
+    getSetupChecklist(
+      organizationId,
+      searchActions.canUpload,
+      searchActions.canInvite,
+    ),
   ]);
+
+  // A sample workspace never gets the setup checklist (UX audit d3).
+  const setup = organization?.isSample ? null : setupChecklist;
 
   const timeZone = organization?.timezone ?? 'UTC';
   const through = newestDataThrough(dataThroughByType);
@@ -61,10 +75,8 @@ export default async function DashboardLayout({
   return (
     <DashboardShell
       organizationId={session.user.organizationId}
-      searchActions={{
-        canUpload: hasMinimumRole(session.user.roleName, RoleName.Analyst),
-        canInvite: isAdmin(session.user.roleName),
-      }}
+      searchActions={searchActions}
+      setup={setup}
       organizationName={organization?.name ?? 'OpsLens'}
       isSample={organization?.isSample ?? false}
       roleName={session.user.roleName}

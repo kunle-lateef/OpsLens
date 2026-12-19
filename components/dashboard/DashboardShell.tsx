@@ -12,6 +12,8 @@ import {
 } from '@/components/dashboard/FreshnessLine';
 import { MobileTabBar } from '@/components/dashboard/MobileTabBar';
 import { NavSidebar } from '@/components/dashboard/NavSidebar';
+import { SetupSidebarItem } from '@/components/dashboard/SetupSidebarItem';
+import type { SetupStep } from '@/lib/setup-checklist';
 import { NotificationBell } from '@/components/dashboard/NotificationBell';
 import { OrgSwitcher } from '@/components/dashboard/OrgSwitcher';
 import { SampleDataBanner } from '@/components/dashboard/SampleData';
@@ -32,6 +34,8 @@ type DashboardShellProps = {
   timeZone: string;
   /** Search's actions, worked out from the role on the server. */
   searchActions: { canUpload: boolean; canInvite: boolean };
+  /** The setup checklist while it's showing (UX audit d3); else null. */
+  setup: SetupStep[] | null;
   children: React.ReactNode;
 };
 
@@ -51,6 +55,7 @@ export function DashboardShell({
   unreadNotificationCount,
   timeZone,
   searchActions,
+  setup,
   children,
 }: DashboardShellProps) {
   const sidebarContent = (
@@ -61,6 +66,7 @@ export function DashboardShell({
         isSample={isSample}
       />
       <NavSidebar openIssueCount={openIssueCount} />
+      {setup && <SetupSidebarItem steps={setup} />}
       <UserMenu userName={userName} />
     </>
   );
