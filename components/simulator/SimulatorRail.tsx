@@ -5,13 +5,12 @@ import { MIN_SCORED_COMPONENTS } from '@/lib/health-score';
 const KICKER =
   'text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]';
 
-/** Shown so the user knows what's coming; none of these can be changed. */
-const PLANNED_LEVERS = [
-  'Stock-outs',
-  'Supplier response time',
-  'Overdue invoices',
-  'Complaints',
-];
+/**
+ * Levers that are planned but not built. Named in one line under the lever
+ * that works rather than listed as rows you can't use (UX audit p1).
+ */
+export const NEXT_LEVERS =
+  'stock-outs, supplier response time, overdue invoices and complaints';
 
 /**
  * The Simulator's side column (Figma 95:393): which levers exist, and how
@@ -37,34 +36,16 @@ export function SimulatorRail({
               Delayed deliveries
             </span>
             <span className="flex-1" />
-            {hasDeliveries ? (
-              <span className="text-(--color-brand-accent) [font:var(--font-caption)]">
-                Changing
-              </span>
-            ) : (
+            {!hasDeliveries && (
               <span className="text-(--color-text-tertiary) [font:var(--font-caption)]">
                 Needs deliveries
               </span>
             )}
           </li>
-          {PLANNED_LEVERS.map((lever) => (
-            <li
-              key={lever}
-              className="flex min-h-(--space-10) items-center gap-(--space-2) px-(--space-3)"
-            >
-              <span className="text-(--color-text-tertiary) [font:var(--font-body)]">
-                {lever}
-              </span>
-              <span className="flex-1" />
-              <span className="text-(--color-text-tertiary) [font:var(--font-caption)]">
-                Not modelled yet
-              </span>
-            </li>
-          ))}
         </ul>
-        <p className="mt-(--space-1) text-(--color-text-tertiary) [font:var(--font-caption)]">
-          Only one lever is built so far. The others are planned, so they’re
-          shown but can’t be changed.
+        <p className="mt-(--space-1-5) text-(--color-text-tertiary) [font:var(--font-caption)]">
+          <span className="text-(--color-text-secondary)">Next:</span>{' '}
+          {NEXT_LEVERS}.
         </p>
       </section>
 

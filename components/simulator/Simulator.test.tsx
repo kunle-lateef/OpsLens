@@ -67,12 +67,24 @@ describe('ScenarioSimulator', () => {
 });
 
 describe('SimulatorRail', () => {
-  it('marks the one working lever and links to how the score works', () => {
+  it('lists only the working lever, then one line for what is next (UX audit p1)', () => {
     render(<SimulatorRail formulaVersion={1} hasDeliveries />);
-    expect(screen.getByText('Changing')).toBeInTheDocument();
-    expect(screen.getAllByText('Not modelled yet')).toHaveLength(4);
+    const levers = screen.getByRole('region', { name: 'What you can change' });
+    expect(within(levers).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('Delayed deliveries')).toBeInTheDocument();
+    expect(screen.queryByText('Changing')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not modelled yet')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /stock-outs, supplier response time, overdue invoices and complaints/,
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'About the Health Score' }),
     ).toHaveAttribute('href', '/overview#health-title');
+  });
+  it('says why the lever is idle when there are no deliveries', () => {
+    render(<SimulatorRail formulaVersion={1} hasDeliveries={false} />);
+    expect(screen.getByText('Needs deliveries')).toBeInTheDocument();
   });
 });
