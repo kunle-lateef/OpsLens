@@ -10,6 +10,7 @@
 // the same rule as lib/reports.ts's resolveMemoRefs.
 
 import type { AssistantAnswerOutput } from '@/lib/ai/schemas';
+import type { AssistantCounts } from '@/lib/assistant-facts';
 
 export const ANSWER_VERSION = 1;
 
@@ -156,33 +157,72 @@ export const CONFIDENCE_TEXT: Record<ConfidenceLevel, string> = {
   InsufficientEvidence: 'Insufficient evidence',
 };
 
-export const FALLBACK_QUESTIONS = [
-  'Why are deliveries late this week?',
-  'Which invoices are overdue?',
-  'What are customers complaining about?',
-];
-
 const MAX_TITLE = 70;
 
+function shorten(text: string): string {
+  const clean = text.trim().replace(/[.?!]+$/, '');
+  return clean.length > MAX_TITLE
+    ? `${clean.slice(0, MAX_TITLE - 1).trimEnd()}…`
+    : clean;
+}
+
+const issueQuestion = (title: string) => `What’s behind “${shorten(title)}”?`;
+
 /**
- * Starter questions from the top open issues (by priority), topped up with
- * fixed examples so there are always three.
+ * A change only counts as a rise when the last 7 days have at least this many
+ * more than the 7 before, and at least a quarter more (UX audit a3). Below
+ * that, no "rose" or "down" question is suggested.
  */
-export function starterQuestions(issueTitles: string[], count = 3): string[] {
-  const fromIssues = issueTitles.slice(0, count).map((title) => {
-    const clean = title.trim().replace(/[.?!]+$/, '');
-    const short =
-      clean.length > MAX_TITLE
-        ? `${clean.slice(0, MAX_TITLE - 1).trimEnd()}…`
-        : clean;
-    return `What’s behind “${short}”?`;
-  });
-  const questions = [...fromIssues];
-  for (const fallback of FALLBACK_QUESTIONS) {
-    if (questions.length >= count) break;
-    questions.push(fallback);
-  }
+export const RISE_MIN_MORE = 3;
+export const RISE_MIN_RATIO = 1.25;
+/** The top complaint category needs this many in 30 days to be asked about. */
+export const CATEGORY_MIN = 3;
+
+function rose(now: number, before: number): boolean {
+  return now >= before + RISE_MIN_MORE && now >= before * RISE_MIN_RATIO;
+}
+
+/**
+ * Questions from the figures Ask answers from (lib/assistant-facts.ts), most
+ * telling first. Fixed wording chosen by rule, never model-written, and each
+ * one only when Ask has a figure to answer it with (UX audit a3).
+ */
+export function dataQuestions(counts: AssistantCounts): string[] {
+  const questions: string[] = [];
+  const { deliveries, complaints, orders, invoices, inventory } = counts;
+  if (rose(deliveries.delayedThisWeek, deliveries.delayedLastWeek))
+    questions.push('Why did late deliveries rise this week?');
+  if (rose(complaints.thisWeek, complaints.lastWeek))
+    questions.push('Why did complaints rise this week?');
+  if (rose(orders.lastWeek, orders.thisWeek))
+    questions.push('Why are orders down this week?');
+  const topCategory = complaints.byCategory[0];
+  if (topCategory && topCategory.count >= CATEGORY_MIN)
+    questions.push(
+      `Why are customers complaining about ${shorten(topCategory.category).toLowerCase()}?`,
+    );
+  if (invoices.overdueByCurrency.some((group) => group.count > 0))
+    questions.push('Who owes the most on overdue invoices?');
+  if (inventory.atOrBelowReorder > 0)
+    questions.push('Is stock running low anywhere?');
   return questions;
+}
+
+/**
+ * Ask's starter questions: the top open issue first, then what the figures
+ * show, then more issues for any slot left. None when there is neither.
+ */
+export function starterQuestions(
+  issueTitles: string[],
+  counts: AssistantCounts,
+  count = 3,
+): string[] {
+  const [topIssue, ...otherIssues] = issueTitles.map(issueQuestion);
+  return [
+    ...(topIssue ? [topIssue] : []),
+    ...dataQuestions(counts),
+    ...otherIssues,
+  ].slice(0, count);
 }
 
 /** What POST /api/assistant returns. */
@@ -210,11 +250,8 @@ export const ASSISTANT_DATA_TYPES = [
 export function issueQuestions(issue: {
   pendingRecommendation: string | null;
 }): string[] {
-  const pending = issue.pendingRecommendation?.trim().replace(/[.?!]+$/, '');
-  const short =
-    pending && pending.length > MAX_TITLE
-      ? `${pending.slice(0, MAX_TITLE - 1).trimEnd()}…`
-      : pending;
+  const pending = issue.pendingRecommendation?.trim();
+  const short = pending ? shorten(pending) : null;
   return [
     'Why is this happening?',
     short

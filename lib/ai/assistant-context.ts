@@ -19,7 +19,7 @@ import { db } from '@/lib/db';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-async function countAssistantData(
+export async function countAssistantData(
   organizationId: string,
   now: Date,
 ): Promise<AssistantCounts> {

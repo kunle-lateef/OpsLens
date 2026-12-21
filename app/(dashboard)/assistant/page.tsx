@@ -1,5 +1,6 @@
 import { AnswerCoverage } from '@/components/assistant/AnswerCoverage';
 import { AskView } from '@/components/assistant/AskView';
+import { countAssistantData } from '@/lib/ai/assistant-context';
 import { starterQuestions } from '@/lib/assistant';
 import { getSession } from '@/lib/auth';
 import { getSourceSummaries } from '@/lib/data-sources-data';
@@ -23,7 +24,7 @@ export default async function AssistantPage({
   const organizationId = session!.user.organizationId;
   const now = new Date();
 
-  const [organization, sources, topIssues] = await Promise.all([
+  const [organization, sources, topIssues, counts] = await Promise.all([
     db.organization.findUniqueOrThrow({
       where: { id: organizationId },
       select: { name: true, timezone: true },
@@ -37,12 +38,18 @@ export default async function AssistantPage({
       take: 3,
       select: { title: true },
     }),
+    // The same figures Ask answers from, so every suggestion can be
+    // answered (UX audit a3).
+    countAssistantData(organizationId, now),
   ]);
 
   return (
     <AskView
       organizationName={organization.name}
-      starterQuestions={starterQuestions(topIssues.map((i) => i.title))}
+      starterQuestions={starterQuestions(
+        topIssues.map((i) => i.title),
+        counts,
+      )}
       initialQuestion={seed?.slice(0, 1000)}
       coverage={<AnswerCoverage sources={sources} />}
     />
