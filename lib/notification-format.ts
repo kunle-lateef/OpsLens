@@ -13,8 +13,101 @@ export function splitNotificationMessage(message: string): {
   const match = /^([^:]{1,80}): ([\s\S]+)$/.exec(message);
   if (!match) return { title: message, detail: null };
   const [, kind, subject] = match;
-  const detail = /^New \w+ issue$/.test(kind) ? 'New issue detected' : kind;
-  return { title: subject, detail };
+  return {
+    title: subject,
+    detail:
+      DETAIL_WORDS[kind] ?? (/^New \w+ issue$/.test(kind) ? NEW_ISSUE : kind),
+  };
+}
+
+const NEW_ISSUE = 'New issue detected';
+
+/** Stored wording → the app's own words (UX audit n1). */
+const DETAIL_WORDS: Record<string, string> = {
+  'Recommendation pending your review': 'Next step waiting for your decision',
+};
+
+type StoredNotification = {
+  id: string;
+  message: string;
+  eventId: string | null;
+  linkUrl: string | null;
+  status: string;
+  createdAt: Date;
+};
+
+export type NotificationRow<T extends StoredNotification> = {
+  /** The newest notification in the row; its id, link and severity lead. */
+  latest: T;
+  title: string;
+  /** What happened, newest first: "Next step waiting for your decision · New issue". */
+  detail: string | null;
+  createdAt: Date;
+  /** Unread until every notification in it is read. */
+  unread: boolean;
+};
+
+/**
+ * One row per issue per day (UX audit n1): finding an issue and suggesting
+ * its next steps write two notifications seconds apart, so notifications
+ * that share an eventId on the same day in the workspace's time zone show as
+ * one row. Input and output newest first. Only how they're shown changes —
+ * each stored notification keeps its own read state.
+ */
+export function combineNotifications<T extends StoredNotification>(
+  notifications: T[],
+  timeZone: string,
+): NotificationRow<T>[] {
+  const rows: (NotificationRow<T> & { parts: T[] })[] = [];
+  const byKey = new Map<string, (typeof rows)[number]>();
+  for (const item of notifications) {
+    const key = item.eventId
+      ? `${item.eventId}|${dayKey(item.createdAt, timeZone)}`
+      : item.id;
+    const row = byKey.get(key);
+    if (row) row.parts.push(item);
+    else {
+      const created = { latest: item, parts: [item] } as (typeof rows)[number];
+      byKey.set(key, created);
+      rows.push(created);
+    }
+  }
+  return rows.map(({ latest, parts }) => {
+    const split = parts.map((part) => splitNotificationMessage(part.message));
+    const details = [
+      ...new Set(
+        split
+          .map((part) => part.detail)
+          .filter((detail): detail is string => detail !== null)
+          .map((detail) =>
+            parts.length > 1 && detail === NEW_ISSUE ? 'New issue' : detail,
+          ),
+      ),
+    ];
+    return {
+      latest,
+      title: split[0].title,
+      detail: details.length > 0 ? details.join(' · ') : null,
+      createdAt: latest.createdAt,
+      unread: parts.some((part) => part.status !== 'Read'),
+    };
+  });
+}
+
+/**
+ * "N new" counts rows as shown. Unread notifications older than the loaded
+ * list can't be combined, so they count one each.
+ */
+export function newRowCount<T extends StoredNotification>(
+  rows: NotificationRow<T>[],
+  loaded: T[],
+  unreadTotal: number,
+): number {
+  const unreadLoaded = loaded.filter((n) => n.status !== 'Read').length;
+  return (
+    rows.filter((row) => row.unread).length +
+    Math.max(0, unreadTotal - unreadLoaded)
+  );
 }
 
 function dayKey(date: Date, timeZone: string): string {
