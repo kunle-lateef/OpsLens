@@ -16,8 +16,10 @@ import {
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { cn } from '@/lib/cn';
 import {
+  combineNotifications,
   groupNotifications,
-  splitNotificationMessage,
+  newRowCount,
+  type NotificationRow,
 } from '@/lib/notification-format';
 
 type NotificationBellProps = {
@@ -39,7 +41,10 @@ export function NotificationBell({
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
-  const groups = groupNotifications(notifications, new Date(), timeZone);
+  // One row per issue per day (UX audit n1); "N new" counts those rows.
+  const rows = combineNotifications(notifications, timeZone);
+  const groups = groupNotifications(rows, new Date(), timeZone);
+  const newCount = newRowCount(rows, notifications, unreadCount);
 
   function handleMarkAllRead() {
     startTransition(async () => {
@@ -56,14 +61,14 @@ export function NotificationBell({
           size="sm"
           className="h-(--space-9) w-(--space-9) px-0"
           aria-label={
-            unreadCount > 0
-              ? `Notifications (${unreadCount} unread)`
+            newCount > 0
+              ? `Notifications (${newCount} unread)`
               : 'Notifications'
           }
         >
           <span className="relative inline-flex">
             <Bell size={18} aria-hidden="true" />
-            {unreadCount > 0 && (
+            {newCount > 0 && (
               <span
                 aria-hidden="true"
                 className="absolute -top-0.5 -right-0.5 size-(--space-2) rounded-(--radius-full) border border-(--color-surface-base) bg-(--color-critical)"
@@ -81,12 +86,12 @@ export function NotificationBell({
           <h2 className="text-(--color-text-primary) [font:var(--font-h3)]">
             Notifications
           </h2>
-          {unreadCount > 0 && (
+          {newCount > 0 && (
             <span className="text-(--color-brand-accent) [font:var(--font-caption)]">
-              {unreadCount} new
+              {newCount} new
             </span>
           )}
-          {unreadCount > 0 && (
+          {newCount > 0 && (
             <button
               type="button"
               disabled={isPending}
@@ -113,8 +118,8 @@ export function NotificationBell({
                 <ul>
                   {group.items.map(({ item, time }) => (
                     <NotificationItem
-                      key={item.id}
-                      notification={item}
+                      key={item.latest.id}
+                      row={item}
                       time={time}
                       onNavigate={() => setIsOpen(false)}
                     />
@@ -136,16 +141,15 @@ export function NotificationBell({
 }
 
 function NotificationItem({
-  notification,
+  row,
   time,
   onNavigate,
 }: {
-  notification: Notification;
+  row: NotificationRow<Notification>;
   time: string;
   onNavigate: () => void;
 }) {
-  const isUnread = notification.status !== 'Read';
-  const { title, detail } = splitNotificationMessage(notification.message);
+  const { latest: notification, title, detail, unread: isUnread } = row;
 
   const body = (
     <div
