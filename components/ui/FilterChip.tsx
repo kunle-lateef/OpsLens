@@ -50,7 +50,7 @@ export function FilterChip({
       {count !== undefined && (
         <span
           className={cn(
-            'tabular-nums [font:var(--font-mono-caption)]',
+            'tabular-nums! [font:var(--font-figure-caption)]',
             active ? 'text-white/80' : 'text-(--color-text-tertiary)',
           )}
         >

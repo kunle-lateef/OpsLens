@@ -95,7 +95,7 @@ export default async function UsageSettingsPage() {
             {usage.used}
           </span>
           of {usage.quota} imports used this cycle
-          <span className="ml-auto text-(--color-text-primary) [font:var(--font-mono-label)]">
+          <span className="ml-auto text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)]">
             {percent}%
           </span>
         </p>

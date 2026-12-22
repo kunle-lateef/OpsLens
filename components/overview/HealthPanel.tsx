@@ -145,7 +145,7 @@ export function HealthPanel({
                   'tabular-nums',
                   score === null
                     ? 'text-(--color-text-tertiary) [font:var(--font-caption)]'
-                    : 'text-(--color-text-primary) [font:var(--font-mono-label)]',
+                    : 'text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)]',
                 )}
               >
                 {score ?? 'No data'}

@@ -150,7 +150,7 @@ export function EvidencePanel({
                   </td>
                 ) : (
                   <>
-                    <td className="py-(--space-3) text-right text-(--color-text-primary) tabular-nums [font:var(--font-mono-label)]">
+                    <td className="py-(--space-3) text-right text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)]">
                       {item.metricValue === null
                         ? '—'
                         : formatNumber(item.metricValue)}
@@ -158,7 +158,7 @@ export function EvidencePanel({
                     <td className="hidden py-(--space-3) pl-(--space-3) text-right text-(--color-text-tertiary) tabular-nums [font:var(--font-caption)] md:table-cell">
                       {comparison ?? '—'}
                     </td>
-                    <td className="hidden py-(--space-3) pl-(--space-3) text-right text-(--color-text-secondary) tabular-nums [font:var(--font-mono-label)] md:table-cell">
+                    <td className="hidden py-(--space-3) pl-(--space-3) text-right text-(--color-text-secondary) tabular-nums! [font:var(--font-figure-label)] md:table-cell">
                       {change ?? '—'}
                     </td>
                   </>
@@ -211,7 +211,7 @@ export function EvidencePanel({
               {(value || item.recordCount !== undefined) && (
                 <span className="flex shrink-0 flex-col items-end gap-(--space-0-5)">
                   {value && (
-                    <span className="text-right text-(--color-text-primary) tabular-nums [font:var(--font-mono-label)]">
+                    <span className="text-right text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)]">
                       {value}
                     </span>
                   )}

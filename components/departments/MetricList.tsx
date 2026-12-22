@@ -70,7 +70,7 @@ export function MetricList({
                 </span>
                 <span
                   className={cn(
-                    'text-right tabular-nums [font:var(--font-mono-label)]',
+                    'text-right tabular-nums! [font:var(--font-figure-label)]',
                     metric.value === null
                       ? 'text-(--color-text-tertiary)'
                       : 'text-(--color-text-primary)',
@@ -80,7 +80,7 @@ export function MetricList({
                 </span>
                 <span
                   className={cn(
-                    'col-start-2 text-right tabular-nums [font:var(--font-mono-label)] md:col-start-auto',
+                    'col-start-2 text-right tabular-nums! [font:var(--font-figure-label)] md:col-start-auto',
                     change?.tone
                       ? TONE[change.tone]
                       : 'text-(--color-text-tertiary)',

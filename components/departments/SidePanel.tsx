@@ -39,7 +39,7 @@ export function SideList({
               </span>
               <span
                 className={cn(
-                  'shrink-0 tabular-nums [font:var(--font-mono-label)]',
+                  'shrink-0 tabular-nums! [font:var(--font-figure-label)]',
                   row.flagged
                     ? 'text-(--color-high)'
                     : 'text-(--color-text-primary)',

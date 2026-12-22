@@ -91,7 +91,7 @@ export function IssueList({
               >
                 <span
                   aria-hidden="true"
-                  className="w-(--space-4) shrink-0 text-(--color-text-tertiary) tabular-nums [font:var(--font-mono-caption)]"
+                  className="w-(--space-4) shrink-0 text-(--color-text-tertiary) tabular-nums! [font:var(--font-figure-caption)]"
                 >
                   {String(index + 1).padStart(2, '0')}
                 </span>
@@ -108,7 +108,7 @@ export function IssueList({
                     {row.meta}
                   </span>
                 </span>
-                <span className="shrink-0 text-right text-(--color-text-secondary) tabular-nums [font:var(--font-mono-caption)]">
+                <span className="shrink-0 text-right text-(--color-text-secondary) tabular-nums! [font:var(--font-figure-caption)]">
                   {row.impact ?? (
                     <>
                       <span aria-hidden="true">—</span>

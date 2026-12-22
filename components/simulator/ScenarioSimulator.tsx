@@ -116,7 +116,7 @@ export function ScenarioSimulator({
           />
           <div
             aria-hidden="true"
-            className="flex [font:var(--font-mono-caption)]"
+            className="flex tabular-nums! [font:var(--font-figure-caption)]"
           >
             {TICKS.map((tick, index) => (
               <span
@@ -224,7 +224,7 @@ export function ScenarioSimulator({
                   <td
                     className={cn(
                       NUM,
-                      'text-(--color-text-secondary) [font:var(--font-mono-label)]',
+                      'text-(--color-text-secondary) tabular-nums! [font:var(--font-figure-label)]',
                     )}
                   >
                     {row.delayed.toLocaleString('en-GB')}
@@ -232,7 +232,7 @@ export function ScenarioSimulator({
                   <td
                     className={cn(
                       NUM,
-                      'text-(--color-text-secondary) [font:var(--font-mono-label)]',
+                      'text-(--color-text-secondary) tabular-nums! [font:var(--font-figure-label)]',
                     )}
                   >
                     {row.delivery}
@@ -240,7 +240,7 @@ export function ScenarioSimulator({
                   <td
                     className={cn(
                       NUM,
-                      'text-(--color-text-primary) [font:var(--font-mono-label)]',
+                      'text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)]',
                       chosen && 'pr-(--space-2)',
                     )}
                   >
