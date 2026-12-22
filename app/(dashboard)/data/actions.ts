@@ -15,7 +15,7 @@ import { deleteBlob } from '@/lib/storage';
 import { track } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { ok, err, type ActionResult } from '@/lib/result';
-import { startNewCycleIfDue } from '@/lib/usage';
+import { QUOTA_MESSAGE, startNewCycleIfDue } from '@/lib/usage';
 import { revalidatePath } from 'next/cache';
 
 /**
@@ -68,10 +68,7 @@ export async function createDataImport(
   // A new monthly cycle starts with the first import after the last ended.
   const usage = await startNewCycleIfDue(organization, new Date());
   if (usage.used >= usage.quota) {
-    return err(
-      'QUOTA_EXCEEDED',
-      'This workspace has used all its imports for the current cycle.',
-    );
+    return err('QUOTA_EXCEEDED', QUOTA_MESSAGE);
   }
 
   const dataSource = await db.dataSource.upsert({
@@ -214,10 +211,7 @@ export async function startImport(input: unknown): Promise<ActionResult<null>> {
   });
   const usage = await startNewCycleIfDue(organization, new Date());
   if (usage.used >= usage.quota) {
-    return err(
-      'QUOTA_EXCEEDED',
-      'This workspace has used all its imports for the current cycle.',
-    );
+    return err('QUOTA_EXCEEDED', QUOTA_MESSAGE);
   }
 
   // Only one press counts: the status check and the usage count move

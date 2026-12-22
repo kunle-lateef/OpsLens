@@ -7,6 +7,14 @@
 import { db } from '@/lib/db';
 
 /** `date` moved by whole calendar months in UTC, clamped to month end. */
+/**
+ * What an upload is told when the cycle's imports are used up. One copy, so
+ * the example on Settings → Usage always matches the real refusal (UX audit
+ * p4).
+ */
+export const QUOTA_MESSAGE =
+  'This workspace has used all its imports for the current cycle.';
+
 export function addMonths(date: Date, months: number): Date {
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth() + months;
