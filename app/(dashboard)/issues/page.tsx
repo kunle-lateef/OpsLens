@@ -16,6 +16,9 @@ import { hasMinimumRole } from '@/lib/authz';
 import { getAssignableMembers } from '@/lib/issue-members';
 import { formatMoney } from '@/lib/brief-format';
 import { db } from '@/lib/db';
+import { formatThrough, newestDataThrough } from '@/lib/data-through';
+import { getDataThroughByType } from '@/lib/data-through-data';
+import { listEnd } from '@/lib/list-end';
 import {
   FEED_ISSUE_SELECT,
   ISSUE_SORT_LABEL,
@@ -45,19 +48,26 @@ export default async function IssuesPage({
   const { organizationId, id: userId, roleName } = session!.user;
   const query = parseIssuesQuery(await searchParams);
 
-  const [rawIssues, organization, members] = await Promise.all([
-    db.issue.findMany({
-      where: { organizationId },
-      select: FEED_ISSUE_SELECT,
-    }),
-    db.organization.findUnique({
-      where: { id: organizationId },
-      select: { timezone: true },
-    }),
-    getAssignableMembers(organizationId),
-  ]);
-  const timeZone = organization?.timezone ?? 'UTC';
   const now = new Date();
+  const [rawIssues, organization, members, pendingCount, dataThroughByType] =
+    await Promise.all([
+      db.issue.findMany({
+        where: { organizationId },
+        select: FEED_ISSUE_SELECT,
+      }),
+      db.organization.findUnique({
+        where: { id: organizationId },
+        select: { timezone: true },
+      }),
+      getAssignableMembers(organizationId),
+      db.recommendation.count({
+        where: { organizationId, status: 'Pending' },
+      }),
+      getDataThroughByType(organizationId, now),
+    ]);
+  const timeZone = organization?.timezone ?? 'UTC';
+  const through = newestDataThrough(dataThroughByType);
+  const throughText = through ? formatThrough(now, through.at, timeZone) : null;
 
   const allIssues = rawIssues.map(toFeedIssue);
 
@@ -133,8 +143,14 @@ export default async function IssuesPage({
           ) : query.view === 'open' ? (
             <EmptyState
               icon={CircleCheck}
-              title="No open issues right now"
-              description="As operational data comes in, OpsLens will surface anything that needs your attention here."
+              // Only "caught up" once there's data to be caught up on
+              // (UX audit m3).
+              title={throughText ? 'All caught up' : 'No open issues right now'}
+              description={
+                throughText
+                  ? `No open issues. Data through ${throughText}.`
+                  : 'As operational data comes in, OpsLens will surface anything that needs your attention here.'
+              }
               action={
                 <Link
                   href="/data"
@@ -170,6 +186,18 @@ export default async function IssuesPage({
             rows={rows}
             selectedId={selectedId}
             muted={query.view === 'closed'}
+            // Only the whole open list gets an end line: a filter or the
+            // Closed tab is already a narrowed view (UX audit m3).
+            end={
+              query.view === 'open' && !query.filter
+                ? listEnd({
+                    shown: listed.length,
+                    open: openIssues.length,
+                    pending: pendingCount,
+                    through: throughText,
+                  })
+                : null
+            }
             className="w-full shrink-0 lg:w-(--space-96) lg:overflow-y-auto lg:border-r lg:border-(--color-border-subtle)"
           />
           {preview && (

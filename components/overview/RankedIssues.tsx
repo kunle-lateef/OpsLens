@@ -4,6 +4,8 @@ import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { formatMoney } from '@/lib/brief-format';
 import { cn } from '@/lib/cn';
 import type { BriefIssue } from '@/lib/morning-brief';
+import type { ListEnd as ListEndData } from '@/lib/list-end';
+import { ListEnd } from '@/components/ui/ListEnd';
 
 type RankedIssuesProps = {
   issues: BriefIssue[];
@@ -13,6 +15,8 @@ type RankedIssuesProps = {
   allHref?: string;
   allLabel?: string;
   emptyText?: string;
+  /** The closing line (UX audit m3); the Brief passes one. */
+  end?: ListEndData | null;
   className?: string;
 };
 
@@ -32,6 +36,7 @@ export function RankedIssues({
   allHref = '/issues',
   allLabel = 'All issues',
   emptyText = 'No open issues.',
+  end = null,
   className,
 }: RankedIssuesProps) {
   const remaining = openIssueCount - issues.length;
@@ -121,6 +126,8 @@ export function RankedIssues({
           </Link>
         </div>
       )}
+
+      {end && <ListEnd end={end} className="mt-(--space-3)" />}
     </section>
   );
 }

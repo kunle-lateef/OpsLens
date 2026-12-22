@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
+import { listEnd } from '@/lib/list-end';
+
 import { RankedIssues } from './RankedIssues';
 
 const issue = {
@@ -42,5 +44,18 @@ describe('RankedIssues', () => {
   it('says so when nothing is open', () => {
     render(<RankedIssues issues={[]} openIssueCount={0} />);
     expect(screen.getByText('No open issues.')).toBeInTheDocument();
+  });
+
+  it('closes the list with the end line it is given (UX audit m3)', () => {
+    render(
+      <RankedIssues
+        issues={[issue]}
+        openIssueCount={1}
+        end={listEnd({ shown: 1, open: 1, pending: 0, through: 'Sun 13 Sept' })}
+      />,
+    );
+    const note = screen.getByRole('note');
+    expect(note).toHaveTextContent('All caught up');
+    expect(note).toHaveTextContent('Data through Sun 13 Sept');
   });
 });

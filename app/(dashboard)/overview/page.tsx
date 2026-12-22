@@ -15,6 +15,9 @@ import { formatBriefDate, formatDetected } from '@/lib/brief-format';
 import { currentWindow, parseWeekParam } from '@/lib/brief-window';
 import { cn } from '@/lib/cn';
 import { db } from '@/lib/db';
+import { formatThrough, newestDataThrough } from '@/lib/data-through';
+import { getDataThroughByType } from '@/lib/data-through-data';
+import { listEnd } from '@/lib/list-end';
 import { getMorningBriefData } from '@/lib/morning-brief';
 import { hasMinimumRole } from '@/lib/authz';
 import { isAdmin } from '@/lib/settings';
@@ -59,10 +62,11 @@ export default async function OverviewPage({
       now,
       timeZone,
     ) ?? currentWindow(now, timeZone);
-  const brief = await getMorningBriefData(organizationId, {
-    window,
-    timeZone,
-  });
+  const [brief, dataThroughByType] = await Promise.all([
+    getMorningBriefData(organizationId, { window, timeZone }),
+    getDataThroughByType(organizationId, now),
+  ]);
+  const through = newestDataThrough(dataThroughByType);
   const hasAnyData = Object.values(brief.healthScore.components).some(
     (component) => component.score !== null,
   );
@@ -156,6 +160,14 @@ export default async function OverviewPage({
             <RankedIssues
               issues={brief.rankedIssues}
               openIssueCount={brief.openIssueCount}
+              end={listEnd({
+                shown: brief.rankedIssues.length,
+                open: brief.openIssueCount,
+                pending: brief.pendingDecisionCount,
+                through: through
+                  ? formatThrough(now, through.at, timeZone)
+                  : null,
+              })}
             />
           </>
         )}

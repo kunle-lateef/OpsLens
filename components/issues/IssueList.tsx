@@ -6,6 +6,8 @@ import type { IssueSeverity } from '@prisma/client';
 
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { cn } from '@/lib/cn';
+import type { ListEnd as ListEndData } from '@/lib/list-end';
+import { ListEnd } from '@/components/ui/ListEnd';
 
 export type IssueListRow = {
   id: string;
@@ -24,6 +26,8 @@ type IssueListProps = {
   rows: IssueListRow[];
   selectedId: string | null;
   muted?: boolean;
+  /** The closing line (UX audit m3). */
+  end?: ListEndData | null;
   className?: string;
 };
 
@@ -41,6 +45,7 @@ export function IssueList({
   rows,
   selectedId,
   muted = false,
+  end = null,
   className,
 }: IssueListProps) {
   const router = useRouter();
@@ -121,6 +126,12 @@ export function IssueList({
           );
         })}
       </ol>
+      {end && (
+        <ListEnd
+          end={end}
+          className="border-t-0 px-(--space-5) pb-(--space-6)"
+        />
+      )}
     </section>
   );
 }
