@@ -70,7 +70,7 @@ export function RankedIssues({
               >
                 <span
                   aria-hidden="true"
-                  className="w-(--space-5) shrink-0 text-(--color-text-tertiary) tabular-nums [font:var(--font-mono-label)]"
+                  className="w-(--space-5) shrink-0 text-(--color-text-tertiary) tabular-nums! [font:var(--font-figure-label)]"
                 >
                   {String(index + 1).padStart(2, '0')}
                 </span>
@@ -99,7 +99,7 @@ export function RankedIssues({
                   variant="inline"
                   className="hidden w-(--space-24) shrink-0 sm:inline-flex"
                 />
-                <span className="shrink-0 text-right text-(--color-text-primary) tabular-nums [font:var(--font-mono-label)] sm:w-(--space-28)">
+                <span className="shrink-0 text-right text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)] sm:w-(--space-28)">
                   {issue.impactAmount === null ? (
                     <span className="text-(--color-text-tertiary)">
                       —<span className="sr-only">No impact estimate</span>

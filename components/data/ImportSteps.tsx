@@ -64,7 +64,7 @@ export function ImportSteps({
               <span
                 aria-hidden="true"
                 className={cn(
-                  'inline-flex size-(--space-4) items-center justify-center rounded-full border [font:var(--font-mono-caption)]',
+                  'inline-flex size-(--space-4) items-center justify-center rounded-full border tabular-nums! [font:var(--font-figure-caption)]',
                   active || failed
                     ? 'border-current'
                     : 'border-(--color-border-subtle)',

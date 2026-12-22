@@ -87,7 +87,7 @@ function CompactMeasuredRows({ answer }: { answer: StoredAnswer }) {
                 <span className={CAPTION}>{fact.baseline}</span>
               )}
             </span>
-            <span className="shrink-0 text-(--color-text-primary) tabular-nums [font:var(--font-mono-caption)]">
+            <span className="shrink-0 text-(--color-text-primary) tabular-nums! [font:var(--font-figure-caption)]">
               <span className="font-bold">{fact.value}</span>
             </span>
           </li>
@@ -122,7 +122,7 @@ function MeasuredRows({
           <span className="min-w-0 flex-1 basis-full text-(--color-text-secondary) [font:var(--font-body)] sm:basis-0">
             {fact.label}
           </span>
-          <span className="text-(--color-text-primary) tabular-nums [font:var(--font-mono-label)] sm:w-(--space-24) sm:text-right">
+          <span className="text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)] sm:w-(--space-24) sm:text-right">
             <span className="font-bold">{fact.value}</span>
           </span>
           <span className={cn(CAPTION, 'sm:w-(--space-36) sm:text-right')}>

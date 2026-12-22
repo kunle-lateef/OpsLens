@@ -34,7 +34,7 @@ const ICON: Record<DataTypeKey, AppIcon> = {
 };
 
 const KICKER = 'uppercase [font:var(--font-mono-caption)]';
-const MONO = 'text-right tabular-nums [font:var(--font-mono-caption)]';
+const MONO = 'text-right tabular-nums! [font:var(--font-figure-caption)]';
 
 function rowsText(count: number) {
   return `${count.toLocaleString('en-GB')} ${count === 1 ? 'row' : 'rows'}`;

@@ -214,7 +214,7 @@ export function ReportMemo({
                 >
                   <span
                     aria-hidden="true"
-                    className="w-(--space-4) shrink-0 text-(--color-text-tertiary) tabular-nums [font:var(--font-mono-caption)]"
+                    className="w-(--space-4) shrink-0 text-(--color-text-tertiary) tabular-nums! [font:var(--font-figure-caption)]"
                   >
                     {index + 1}
                   </span>

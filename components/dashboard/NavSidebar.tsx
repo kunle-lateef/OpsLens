@@ -206,7 +206,7 @@ function NavLink({
       />
       <span className="flex-1">{item.label}</span>
       {count !== undefined && count > 0 && (
-        <span className="text-(--color-text-tertiary) tabular-nums [font:var(--font-mono-caption)]">
+        <span className="text-(--color-text-tertiary) tabular-nums! [font:var(--font-figure-caption)]">
           {count}
           <span className="sr-only"> open</span>
         </span>

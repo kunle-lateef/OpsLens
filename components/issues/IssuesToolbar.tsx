@@ -68,7 +68,7 @@ export function IssuesToolbar({
                 )}
               >
                 {VIEW_LABEL[view]}
-                <span className="text-(--color-text-tertiary) tabular-nums [font:var(--font-mono-caption)]">
+                <span className="text-(--color-text-tertiary) tabular-nums! [font:var(--font-figure-caption)]">
                   {viewCounts[view]}
                 </span>
               </Link>

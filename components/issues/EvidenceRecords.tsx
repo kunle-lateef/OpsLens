@@ -188,7 +188,7 @@ function RecordsBody({ data }: { data: EvidenceRecords }) {
                 <dt className="text-(--color-text-tertiary) [font:var(--font-caption)]">
                   {fact.label}
                 </dt>
-                <dd className="text-lg text-(--color-text-primary) tabular-nums [font:var(--font-mono-label)]">
+                <dd className="text-lg text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)]">
                   {fact.value}
                 </dd>
               </div>
@@ -217,7 +217,7 @@ function RecordsBody({ data }: { data: EvidenceRecords }) {
                 {row.detail}
               </span>
               {row.flag && (
-                <span className="shrink-0 text-(--color-high) tabular-nums [font:var(--font-mono-label)]">
+                <span className="shrink-0 text-(--color-high) tabular-nums! [font:var(--font-figure-label)]">
                   {row.flag}
                 </span>
               )}

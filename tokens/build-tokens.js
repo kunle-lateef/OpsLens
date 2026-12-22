@@ -395,6 +395,13 @@ const SEMANTIC_TYPE_SCALE = [
     weight: 500,
     family: 'var(--font-family-mono)',
   },
+  // Figures (Figma "OpsLens/Figure Caption" / "Figure Label"): counts,
+  // percentages and measured values. JetBrains Mono's dotted zero reads as
+  // an 8 at these sizes (UX audit p5), so numbers someone counts or compares
+  // use Inter; pair with Tailwind's `tabular-nums` so digits keep one width.
+  // Monospace stays for identifiers: issue IDs, times, field names.
+  { name: '--font-figure-caption', size: 12, lineHeight: '1.4', weight: 500 },
+  { name: '--font-figure-label', size: 13, lineHeight: '1.4', weight: 500 },
 ];
 
 // JetBrains Mono is self-hosted by next/font, which exposes it as

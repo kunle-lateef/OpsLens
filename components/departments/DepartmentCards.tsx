@@ -46,7 +46,7 @@ export function DepartmentCards({
                   <span className="text-(--color-text-primary) [font:var(--font-label-md)]">
                     {card.department}
                   </span>
-                  <span className="ml-auto text-(--color-text-tertiary) [font:var(--font-mono-caption)]">
+                  <span className="ml-auto text-(--color-text-tertiary) tabular-nums! [font:var(--font-figure-caption)]">
                     {card.openIssues} open
                   </span>
                 </span>

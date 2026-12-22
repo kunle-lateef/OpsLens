@@ -124,7 +124,7 @@ function ReviewStep({
                   <dt className="text-(--color-text-secondary) [font:var(--font-body)]">
                     {row.label}
                   </dt>
-                  <dd className="text-(--color-text-primary) tabular-nums [font:var(--font-mono-label)]">
+                  <dd className="text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)]">
                     {row.value}
                   </dd>
                 </div>
@@ -146,7 +146,7 @@ function ReviewStep({
                     key={group.reason}
                     className="flex flex-wrap items-baseline justify-between gap-x-(--space-4) gap-y-(--space-1) border-t border-(--color-border-subtle) py-(--space-2)"
                   >
-                    <span className="text-(--color-text-primary) [font:var(--font-mono-label)]">
+                    <span className="text-(--color-text-primary) tabular-nums! [font:var(--font-figure-label)]">
                       {rowList(group.rows)}
                     </span>
                     <span className="text-(--color-text-secondary) [font:var(--font-caption)]">
