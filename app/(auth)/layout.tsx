@@ -1,6 +1,6 @@
 // Split out from (marketing) so auth flows don't inherit marketing-site
 // chrome as that route group grows real content (pricing, about, etc.) —
-// see the implementation-plan review. No session check here; middleware
+// see the implementation-plan review. No session check here; the proxy
 // already redirects an authenticated user away from these routes.
 //
 // The logo used to live here, above the form card — moved inside each

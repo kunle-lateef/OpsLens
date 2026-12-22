@@ -105,8 +105,6 @@ export type DepartmentView = {
   recent: RecentEvent[];
   /** Formats an amount in the organization's invoice currency. */
   money: (amount: number) => string;
-  /** The latest day anything was recorded, when the period is empty. */
-  latestRecord: Date | null;
 };
 
 const percent = (part: number, whole: number) =>
@@ -209,10 +207,7 @@ export async function getDepartmentView(
   };
 }
 
-type Detail = Pick<
-  DepartmentView,
-  'metrics' | 'caveat' | 'side' | 'latestRecord'
->;
+type Detail = Pick<DepartmentView, 'metrics' | 'caveat' | 'side'>;
 
 async function departmentDetail(
   organizationId: string,
@@ -224,7 +219,7 @@ async function departmentDetail(
   const { current } = windows;
 
   if (department === 'Logistics') {
-    const [deliveries, delays, latest] = await Promise.all([
+    const [deliveries, delays] = await Promise.all([
       db.delivery.findMany({
         where: { organizationId, createdAt: { gte: since } },
         select: {
@@ -244,11 +239,6 @@ async function departmentDetail(
           timestamp: { gte: since },
         },
         select: { entityId: true, timestamp: true },
-      }),
-      db.delivery.findFirst({
-        where: { organizationId },
-        orderBy: { createdAt: 'desc' },
-        select: { createdAt: true },
       }),
     ]);
     const inPeriod = deliveries.filter(
@@ -299,12 +289,11 @@ async function departmentDetail(
             flagged: row.late > 0 && row.late / row.total >= 0.2,
           })),
       },
-      latestRecord: latest?.createdAt ?? null,
     };
   }
 
   if (department === 'Finance') {
-    const [invoices, overdue, latest] = await Promise.all([
+    const [invoices, overdue] = await Promise.all([
       db.invoice.findMany({
         where: {
           organizationId,
@@ -331,11 +320,6 @@ async function departmentDetail(
         orderBy: { _sum: { amount: 'desc' } },
         take: 5,
       }),
-      db.invoice.findFirst({
-        where: { organizationId, issuedAt: { not: null } },
-        orderBy: { issuedAt: 'desc' },
-        select: { issuedAt: true },
-      }),
     ]);
     const customers = await db.customer.findMany({
       where: { organizationId, id: { in: overdue.map((o) => o.customerId) } },
@@ -361,7 +345,6 @@ async function departmentDetail(
           flagged: true,
         })),
       },
-      latestRecord: latest?.issuedAt ?? null,
     };
   }
 
@@ -418,14 +401,10 @@ async function departmentDetail(
           flagged: true,
         })),
       },
-      latestRecord: items.reduce<Date | null>(
-        (latest, i) => (!latest || i.updatedAt > latest ? i.updatedAt : latest),
-        null,
-      ),
     };
   }
 
-  const [complaints, orders, categories, latest] = await Promise.all([
+  const [complaints, orders, categories] = await Promise.all([
     db.complaint.findMany({
       where: {
         organizationId,
@@ -447,11 +426,6 @@ async function departmentDetail(
       orderBy: { _count: { category: 'desc' } },
       take: 5,
     }),
-    db.complaint.findFirst({
-      where: { organizationId },
-      orderBy: { createdAt: 'desc' },
-      select: { createdAt: true },
-    }),
   ]);
 
   return {
@@ -471,6 +445,5 @@ async function departmentDetail(
         value: String(row._count),
       })),
     },
-    latestRecord: latest?.createdAt ?? null,
   };
 }

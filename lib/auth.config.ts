@@ -1,9 +1,10 @@
 import type { NextAuthConfig } from 'next-auth';
 
-// The Edge-compatible subset of the Auth.js config — no providers here.
-// middleware.ts runs in the Edge Runtime, which doesn't support Node's
-// crypto module that the Credentials provider needs (via lib/password.ts).
-// lib/auth.ts extends this with the actual provider for everywhere else.
+// The provider-free subset of the Auth.js config. proxy.ts (formerly
+// middleware.ts, which ran in the Edge Runtime) uses it to check for a
+// session without loading the Credentials provider, its crypto, or the
+// database. lib/auth.ts extends this with the actual provider for
+// everywhere else.
 export const authConfig = {
   session: { strategy: 'jwt' },
   pages: { signIn: '/login' },

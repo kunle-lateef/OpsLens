@@ -3,8 +3,9 @@ import { NextResponse } from 'next/server';
 import { authConfig } from '@/lib/auth.config';
 import { decideAccess } from '@/lib/access-control';
 
-// Uses the Edge-compatible config directly (no Credentials provider) since
-// middleware runs in the Edge Runtime — see lib/auth.config.ts. The actual
+// The Next.js 16 name for middleware. Uses the provider-free config
+// directly (no Credentials provider, no database) so this check stays
+// light on every request — see lib/auth.config.ts. The actual
 // deny-by-default decision tree lives in lib/access-control.ts (pure, unit
 // tested); this file only translates that decision into a NextResponse.
 const { auth } = NextAuth(authConfig);
