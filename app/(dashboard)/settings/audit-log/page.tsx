@@ -2,13 +2,15 @@ import Link from 'next/link';
 
 import { AuditFiltersBar } from '@/components/settings/AuditFiltersBar';
 import { SettingsHeader } from '@/components/settings/SettingsHeader';
-import { buttonVariants } from '@/components/ui/Button';
+import { Button, buttonVariants } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Download, ScrollText } from '@/components/ui/icons';
 import {
   AUDIT_CATEGORIES,
   auditFiltersQuery,
   dayKey,
+  latestAuditEntryAt,
+  latestEntryText,
   loadAuditLog,
   parseAuditFilters,
   type AuditRow,
@@ -43,6 +45,16 @@ export default async function AuditLogPage({
   ]);
   const timeZone = organization.timezone;
 
+  // A period that hides everything says when the latest matching entry was
+  // and offers all time (UX audit p3).
+  const latestAt =
+    rows.length === 0 && filters.days
+      ? await latestAuditEntryAt(organizationId, filters)
+      : null;
+  const person = people.find((p) => p.id === filters.person);
+  const personLabel = person ? (person.name ?? person.email) : null;
+  const allTimeHref = `/settings/audit-log?${auditFiltersQuery({ ...filters, days: null })}`;
+
   const groups = new Map<string, AuditRow[]>();
   for (const row of rows) {
     const key = dayKey(row.at, timeZone);
@@ -68,18 +80,37 @@ export default async function AuditLogPage({
         title="Audit log"
         subtitle="Every human decision and status change in this workspace, with who made it and when."
       >
-        <Link
-          href={`/settings/audit-log/export.csv?${auditFiltersQuery(filters)}`}
-          prefetch={false}
-          className={buttonVariants({
-            variant: 'secondary',
-            size: 'sm',
-            className: 'gap-(--space-1-5)',
-          })}
-        >
-          <Download size={16} aria-hidden="true" />
-          Export CSV
-        </Link>
+        {rows.length === 0 ? (
+          // Nothing to download, so the button says so instead of
+          // downloading an empty file (UX audit p3).
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled
+            title="Nothing to export"
+            aria-describedby="audit-export-empty"
+            className="gap-(--space-1-5)"
+          >
+            <Download size={16} aria-hidden="true" />
+            Export CSV
+            <span id="audit-export-empty" className="sr-only">
+              Nothing to export
+            </span>
+          </Button>
+        ) : (
+          <Link
+            href={`/settings/audit-log/export.csv?${auditFiltersQuery(filters)}`}
+            prefetch={false}
+            className={buttonVariants({
+              variant: 'secondary',
+              size: 'sm',
+              className: 'gap-(--space-1-5)',
+            })}
+          >
+            <Download size={16} aria-hidden="true" />
+            Export CSV
+          </Link>
+        )}
       </SettingsHeader>
 
       <AuditFiltersBar
@@ -91,11 +122,27 @@ export default async function AuditLogPage({
         }))}
       />
 
-      {rows.length === 0 ? (
+      {rows.length === 0 && latestAt ? (
+        <EmptyState
+          icon={ScrollText}
+          title={`Nothing in the last ${filters.days} days`}
+          description={latestEntryText(
+            filters,
+            personLabel,
+            latestAt,
+            timeZone,
+          )}
+          action={
+            <Link href={allTimeHref} className={buttonVariants({ size: 'sm' })}>
+              Show all time
+            </Link>
+          }
+        />
+      ) : rows.length === 0 ? (
         <EmptyState
           icon={ScrollText}
           title="Nothing recorded for these filters"
-          description="Try a longer period or a different person."
+          description="Try a different person or action."
         />
       ) : (
         <div className="flex flex-col gap-(--space-6)">

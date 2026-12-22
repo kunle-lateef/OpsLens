@@ -67,12 +67,18 @@ export function AuditFiltersBar({
       </select>
       <select
         aria-label="Period"
-        value={filters.days}
+        value={filters.days ?? 'all'}
         onChange={(e) =>
-          update({ days: Number(e.target.value) as AuditFilters['days'] })
+          update({
+            days:
+              e.target.value === 'all'
+                ? null
+                : (Number(e.target.value) as AuditFilters['days']),
+          })
         }
         className={select}
       >
+        <option value="all">All time</option>
         {AUDIT_PERIODS.map((days) => (
           <option key={days} value={days}>
             Last {days} days
