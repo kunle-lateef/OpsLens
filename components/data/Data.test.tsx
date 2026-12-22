@@ -7,7 +7,7 @@ import { dataTypeByKey } from '@/lib/data-sources';
 import type { SourceSummary } from '@/lib/data-sources-data';
 
 import { MappingReviewForm } from './MappingReviewForm';
-import { SourceList } from './SourceList';
+import { SourceList, phoneFiguresText } from './SourceList';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -83,6 +83,8 @@ describe('SourceList', () => {
       within(attention).getByText('612 deliveries have no delivered date'),
     ).toBeInTheDocument();
     expect(within(attention).getByText('69% complete')).toBeInTheDocument();
+    // Phones get the hidden columns back as one line (UX audit m2).
+    expect(within(attention).getByText(/ · 69% complete$/)).toBeInTheDocument();
     expect(
       within(attention).getByRole('link', { name: 'Fix 612 rows' }),
     ).toHaveAttribute('href', '/data/gaps/deliveries/deliveredAt');
@@ -104,6 +106,22 @@ describe('SourceList', () => {
     expect(
       screen.getByRole('link', { name: 'Fix 612 rows' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('phoneFiguresText (UX audit m2)', () => {
+  it('joins the row count and completeness', () => {
+    expect(phoneFiguresText(51, '100% complete')).toBe(
+      '51 rows · 100% complete',
+    );
+    expect(phoneFiguresText(1, null)).toBe('1 row');
+    expect(phoneFiguresText(1318, '97% complete')).toBe(
+      '1,318 rows · 97% complete',
+    );
+  });
+
+  it('says when there are no rows', () => {
+    expect(phoneFiguresText(0, null)).toBe('No rows yet');
   });
 });
 

@@ -36,6 +36,17 @@ const ICON: Record<DataTypeKey, AppIcon> = {
 const KICKER = 'uppercase [font:var(--font-mono-caption)]';
 const MONO = 'text-right tabular-nums! [font:var(--font-figure-caption)]';
 
+/** "51 rows · 100% complete" — the two desktop columns as one line on phones (UX audit m2). */
+export function phoneFiguresText(
+  totalRows: number,
+  completeness: string | null,
+): string {
+  if (totalRows === 0) return 'No rows yet';
+  return completeness
+    ? `${rowsText(totalRows)} · ${completeness}`
+    : rowsText(totalRows);
+}
+
 function rowsText(count: number) {
   return `${count.toLocaleString('en-GB')} ${count === 1 ? 'row' : 'rows'}`;
 }
@@ -69,10 +80,16 @@ function SourceRow({
   else if (latestFile) detail = `${latestFile.fileName} · ${fileTime}`;
   else detail = 'No file on record';
 
+  const completeness = weakest
+    ? completenessText(weakest.share)
+    : type.keyFields.length > 0
+      ? `No rows in ${WINDOW_DAYS} days`
+      : '';
+
   return (
     <li
       className={cn(
-        'flex flex-wrap items-center gap-x-(--space-3) gap-y-(--space-1) border-t border-(--color-border-subtle) py-(--space-3)',
+        'flex flex-wrap items-start gap-x-(--space-3) gap-y-(--space-1) border-t border-(--color-border-subtle) py-(--space-3) sm:items-center',
         attention && 'bg-(--color-surface-elevated) px-(--space-4)',
       )}
     >
@@ -95,6 +112,18 @@ function SourceRow({
         >
           {detail}
         </span>
+        {/* Phones hide the two figure columns, so they come back here as
+            one line (UX audit m2, Figma 367:449). */}
+        <span
+          className={cn(
+            'tabular-nums! [font:var(--font-figure-caption)] sm:hidden',
+            status === 'gap'
+              ? 'text-(--color-high)'
+              : 'text-(--color-text-secondary)',
+          )}
+        >
+          {phoneFiguresText(totalRows, weakest ? completeness : null)}
+        </span>
       </span>
       <span
         className={cn(
@@ -105,11 +134,7 @@ function SourceRow({
             : 'text-(--color-text-secondary)',
         )}
       >
-        {weakest
-          ? completenessText(weakest.share)
-          : type.keyFields.length > 0
-            ? `No rows in ${WINDOW_DAYS} days`
-            : ''}
+        {completeness}
       </span>
       <span
         className={cn(
@@ -119,11 +144,21 @@ function SourceRow({
       >
         {totalRows > 0 ? rowsText(totalRows) : '— rows'}
       </span>
-      <span className="flex w-full justify-end pl-(--space-7) sm:w-(--space-36) sm:pl-0">
+      {/* On phones a fix button gets its own full-width line; an upload
+          link sits beside the name (UX audit m2). */}
+      <span
+        className={cn(
+          'flex justify-end sm:w-(--space-36) sm:pl-0',
+          status === 'gap' ? 'w-full pl-(--space-7)' : 'shrink-0',
+        )}
+      >
         {status === 'gap' && weakest ? (
           <Link
             href={`/data/gaps/${type.key}/${weakest.field}`}
-            className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+            className={cn(
+              buttonVariants({ variant: 'secondary', size: 'sm' }),
+              'w-full sm:w-auto',
+            )}
           >
             Fix {weakest.missing.toLocaleString('en-GB')}{' '}
             {weakest.missing === 1 ? 'row' : 'rows'}
