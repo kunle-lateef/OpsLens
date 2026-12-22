@@ -1,13 +1,10 @@
 import { SettingsHeader } from '@/components/settings/SettingsHeader';
 import { getSession } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { usageFor } from '@/lib/usage';
+import { AlertTriangle } from '@/components/ui/icons';
+import { QUOTA_MESSAGE, usageFor } from '@/lib/usage';
 
 const PLAN_LABEL = { Free: 'Free plan', Paid: 'Paid plan' } as const;
-
-// Must match createDataImport's refusal in app/(dashboard)/data/actions.ts.
-const QUOTA_MESSAGE =
-  'This workspace has used all its imports for the current cycle.';
 
 // Usage (Figma 310:1782): imports used this cycle and what happens at the
 // limit. Billing isn't live (AGENTS.md), so this only reports and explains.
@@ -42,6 +39,14 @@ export default async function UsageSettingsPage() {
     timeZone: organization.timezone,
   });
   const atLimit = usage.used >= usage.quota;
+  const noticeDay = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: organization.timezone,
+  })
+    .format(usage.end)
+    .replace(',', '');
 
   return (
     <>
@@ -53,6 +58,30 @@ export default async function UsageSettingsPage() {
           {PLAN_LABEL[organization.planTier]}
         </span>
       </SettingsHeader>
+
+      {atLimit && (
+        // The real state, kept apart from the example below so the two can't
+        // be confused (UX audit p4, Figma 365:2656).
+        <div
+          role="status"
+          className="flex gap-(--space-3) rounded-(--radius-md) border border-l-3 border-(--color-border-subtle) border-l-(--color-medium) bg-(--color-surface-elevated) px-(--space-4) py-(--space-3)"
+        >
+          <AlertTriangle
+            size={18}
+            aria-hidden="true"
+            className="mt-(--space-0-5) shrink-0 text-(--color-medium)"
+          />
+          <div className="flex flex-col gap-(--space-0-5)">
+            <p className="text-(--color-text-primary) [font:var(--font-body-emphasis)]">
+              You’ve used all {usage.quota} imports this cycle
+            </p>
+            <p className="text-(--color-text-secondary) [font:var(--font-body)]">
+              New files are turned away until {noticeDay}. Everything already
+              imported keeps working.
+            </p>
+          </div>
+        </div>
+      )}
 
       <section
         aria-labelledby="usage-heading"
@@ -106,11 +135,17 @@ export default async function UsageSettingsPage() {
         <p className="text-(--color-text-secondary) [font:var(--font-body)]">
           New files are turned away until the cycle resets. Everything already
           imported — issues, evidence, the health score and the assistant —
-          keeps working. Uploading shows this message:
+          keeps working.
         </p>
-        <p className="rounded-(--radius-md) border-l-3 border-l-(--color-critical) bg-(--color-surface-elevated) px-(--space-3) py-(--space-2) text-(--color-text-primary) [font:var(--font-body)]">
-          {QUOTA_MESSAGE}
-        </p>
+        {/* An example, not an alert: neutral and quoted (UX audit p4). */}
+        <figure className="flex flex-col gap-(--space-1) rounded-(--radius-md) border border-(--color-border-subtle) px-(--space-3) py-(--space-2)">
+          <figcaption className="text-(--color-text-tertiary) uppercase [font:var(--font-mono-label)]">
+            What an upload would say
+          </figcaption>
+          <blockquote className="text-(--color-text-primary) [font:var(--font-body)]">
+            “{QUOTA_MESSAGE}”
+          </blockquote>
+        </figure>
       </section>
 
       <section
