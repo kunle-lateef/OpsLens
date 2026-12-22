@@ -5,14 +5,14 @@
 // phase would need someone to remember to add it there, or it ships
 // unprotected with no warning. Flipping the default means a forgotten route
 // is protected, not exposed. Individual server actions/route handlers still
-// re-check organizationId explicitly (see lib/authz.ts) since middleware
+// re-check organizationId explicitly (see lib/authz.ts) since the proxy
 // alone is never sufficient for tenant isolation.
 //
 // This module is deliberately framework-free (no `next/server`, no
 // `next-auth`) so the actual trust-boundary decision tree can be unit
 // tested directly under plain Vitest — `next/server` does not resolve
-// outside Next's own bundler, which made middleware.ts itself untestable.
-// middleware.ts imports this and translates the plain result into a real
+// outside Next's own bundler, which made proxy.ts itself untestable.
+// proxy.ts imports this and translates the plain result into a real
 // NextResponse.
 const PUBLIC_PATHS = new Set([
   '/',

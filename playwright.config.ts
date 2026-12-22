@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // E2E tests — see AGENTS.md's implementation plan, Phase 7 (Quality).
 // tests/e2e/smoke.spec.ts needs no database or API key: it only exercises
-// the public marketing/auth pages and the deny-by-default middleware, all
+// the public marketing/auth pages and the deny-by-default proxy, all
 // of which work against placeholder env vars. tests/e2e/critical-journey.spec.ts
 // covers the master spec's full critical journey (Section 68) and requires
 // a real DATABASE_URL and ANTHROPIC_API_KEY — see that file's header for

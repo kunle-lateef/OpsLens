@@ -71,7 +71,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // Re-read role and status at most once a minute, so a role change or a
     // removal from Settings → Members takes effect within a minute rather
     // than at the next sign-in. A removed or missing user gets no session.
-    // middleware.ts uses lib/auth.config.ts (Edge, no database) and only
+    // proxy.ts uses lib/auth.config.ts (no database) and only
     // checks that a session exists, so it doesn't need this.
     async jwt(params) {
       const token = authConfig.callbacks.jwt(params);

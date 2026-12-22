@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // Runs against placeholder env vars — no real DATABASE_URL or
 // ANTHROPIC_API_KEY needed. These checks only exercise the public
-// marketing/auth pages and the deny-by-default middleware (lib/access-
+// marketing/auth pages and the deny-by-default proxy (lib/access-
 // control.ts), none of which touch the database for an unauthenticated
 // request. See critical-journey.spec.ts for the full authenticated flow,
 // which does need real credentials.
@@ -28,7 +28,7 @@ test.describe('public pages', () => {
   });
 });
 
-test.describe('deny-by-default middleware (lib/access-control.ts)', () => {
+test.describe('deny-by-default proxy (lib/access-control.ts)', () => {
   test('an unauthenticated request for a protected page is redirected to /login with a callbackUrl', async ({
     page,
   }) => {

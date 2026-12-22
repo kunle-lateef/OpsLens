@@ -120,7 +120,7 @@ Ordinal (more/less certain), never reuses Semantic or Categorical hues — a Low
 --color-disabled: rgba(75, 81, 101, 0.4);
 ```
 
-Naming note: `--color-text-primary` is the *highest*-emphasis text role (headlines), and body copy is `--color-text-secondary` — match this exactly rather than renaming for what reads more intuitive.
+Naming note: `--color-text-primary` is the _highest_-emphasis text role (headlines), and body copy is `--color-text-secondary` — match this exactly rather than renaming for what reads more intuitive.
 
 ### Color semantics — what maps to what
 
@@ -128,52 +128,52 @@ Several enums drive badge and indicator color in this app. They're split out bel
 
 **`ConfidenceLevel`** — drives `ConfidenceTag`:
 
-| Value | Token |
-|---|---|
-| High | `--color-confidence-high` |
-| Medium | `--color-confidence-medium` |
-| Low | `--color-confidence-low` |
+| Value                | Token                             |
+| -------------------- | --------------------------------- |
+| High                 | `--color-confidence-high`         |
+| Medium               | `--color-confidence-medium`       |
+| Low                  | `--color-confidence-low`          |
 | InsufficientEvidence | `--color-confidence-insufficient` |
 
 **`IssueSeverity`** — drives `SeverityBadge` in the Issue context:
 
-| Value | Token |
-|---|---|
+| Value    | Token              |
+| -------- | ------------------ |
 | Critical | `--color-critical` |
-| High | `--color-high` |
-| Medium | `--color-medium` |
-| Low | `--color-neutral` |
+| High     | `--color-high`     |
+| Medium   | `--color-medium`   |
+| Low      | `--color-neutral`  |
 
 **`NotificationSeverity`** — also drives `SeverityBadge`, in the Notification/Event context. A distinct enum from `IssueSeverity` (`Informational` here, not `Low`) — see `code-style.md`. Pass the enum's actual value straight through; don't translate it to the other enum's spelling to reuse a code path:
 
-| Value | Token |
-|---|---|
-| Critical | `--color-critical` |
-| High | `--color-high` |
-| Medium | `--color-medium` |
-| Informational | `--color-neutral` |
+| Value         | Token              |
+| ------------- | ------------------ |
+| Critical      | `--color-critical` |
+| High          | `--color-high`     |
+| Medium        | `--color-medium`   |
+| Informational | `--color-neutral`  |
 
 **`IssueStatus`** (lifecycle) — drives the status stepper / an issue's status badge. **Proposed mapping, not yet confirmed with the developer:**
 
-| Value | Token |
-|---|---|
-| Detected | `--color-neutral` |
-| Reviewed | `--color-neutral` |
-| Acknowledged | `--color-brand-accent` |
-| InProgress | `--color-brand-accent` |
-| Resolved | `--color-success` |
-| Dismissed | `--color-neutral` (+ strikethrough) |
+| Value        | Token                               |
+| ------------ | ----------------------------------- |
+| Detected     | `--color-neutral`                   |
+| Reviewed     | `--color-neutral`                   |
+| Acknowledged | `--color-brand-accent`              |
+| InProgress   | `--color-brand-accent`              |
+| Resolved     | `--color-success`                   |
+| Dismissed    | `--color-neutral` (+ strikethrough) |
 
 **`RecommendationStatus`** — drives a recommendation's status indicator. **Also a proposed mapping, not yet confirmed:**
 
-| Value | Token |
-|---|---|
-| Pending | `--color-neutral` |
-| Accepted | `--color-success` |
-| Modified | `--color-brand-accent` |
-| Rejected | `--color-neutral` (+ strikethrough) |
+| Value     | Token                               |
+| --------- | ----------------------------------- |
+| Pending   | `--color-neutral`                   |
+| Accepted  | `--color-success`                   |
+| Modified  | `--color-brand-accent`              |
+| Rejected  | `--color-neutral` (+ strikethrough) |
 | Dismissed | `--color-neutral` (+ strikethrough) |
-| Completed | `--color-success` |
+| Completed | `--color-success`                   |
 
 Severity, confidence, and status are independent concepts and must never share a color family beyond what's explicitly listed above — a Critical issue and a Dismissed recommendation should never look alike by accident.
 
@@ -183,20 +183,20 @@ Severity, confidence, and status are independent concepts and must never share a
 
 `--font-family-base` is Inter, with the system sans-serif stack as fallback — chosen for dense-UI legibility and a true tabular-figure variant, which matters for a product whose signature screen is numbers a user re-checks every morning.
 
-| Token | Size / Line-Height | Weight | Usage |
-|---|---|---|---|
-| `--font-display` | 40px / 48px | 700 (Bold) | The Operational Health Score number — the one place in the product that earns a display-sized number. |
-| `--font-h1` | 28px / 36px | 700 (Bold) | Top-of-page titles ("Morning Brief," "Issues," department names). |
-| `--font-h2` | 20px / 28px | 600 (Semibold) | Section headers within a page (e.g., "AI Summary," "Suggested Actions" within Issue Detail). |
-| `--font-h3` | 16px / 24px | 600 (Semibold) | Card titles, issue titles in the Issues Feed, causal-chain node labels. |
-| `--font-body` | 14px / 20px | 400 (Regular) | Default UI text — descriptions, AI Summary body copy, evidence text. |
-| `--font-body-emphasis` | 14px / 20px | 600 (Semibold) | Inline emphasis within body text — never a substitute for a heading level. |
-| `--font-label` | 12px / 16px | 500 (Medium) | Badge and tag text (severity, confidence), table column headers, button labels. |
-| `--font-label-md` | 13px / 18px | 500 (Medium) | Nav items, button labels, chips and text links in the 2026 dashboard redesign (Figma "Desktop/Label/Medium"). `--font-label` stays 12px for badges and table headers. |
-| `--font-mono-caption` | 12px / 1.4 | 500 (Medium), JetBrains Mono | Identifiers: issue IDs (OPS-139), times, day labels, field names, small section labels and keyboard hints (Figma "OpsLens/Mono Caption"). Never for counts or sentences. |
-| `--font-mono-label` | 13px / 1.4 | 500 (Medium), JetBrains Mono | Identifiers beside 14px text: record IDs, SKUs, column names from the user's files (Figma "OpsLens/Mono Label"). Never for counts or sentences. |
-| `--font-figure-caption` | 12px / 1.4 | 500 (Medium), Inter | Counts and percentages at caption size: sidebar and view counts, "3 open", filter chip counts, rank numbers (Figma "OpsLens/Figure Caption"). Always with `tabular-nums!`. |
-| `--font-figure-label` | 13px / 1.4 | 500 (Medium), Inter | Measured values beside 14px text: evidence values, impact amounts, health scores, Usage %, Simulator figures (Figma "OpsLens/Figure Label"). Always with `tabular-nums!`. |
+| Token                   | Size / Line-Height | Weight                       | Usage                                                                                                                                                                      |
+| ----------------------- | ------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--font-display`        | 40px / 48px        | 700 (Bold)                   | The Operational Health Score number — the one place in the product that earns a display-sized number.                                                                      |
+| `--font-h1`             | 28px / 36px        | 700 (Bold)                   | Top-of-page titles ("Morning Brief," "Issues," department names).                                                                                                          |
+| `--font-h2`             | 20px / 28px        | 600 (Semibold)               | Section headers within a page (e.g., "AI Summary," "Suggested Actions" within Issue Detail).                                                                               |
+| `--font-h3`             | 16px / 24px        | 600 (Semibold)               | Card titles, issue titles in the Issues Feed, causal-chain node labels.                                                                                                    |
+| `--font-body`           | 14px / 20px        | 400 (Regular)                | Default UI text — descriptions, AI Summary body copy, evidence text.                                                                                                       |
+| `--font-body-emphasis`  | 14px / 20px        | 600 (Semibold)               | Inline emphasis within body text — never a substitute for a heading level.                                                                                                 |
+| `--font-label`          | 12px / 16px        | 500 (Medium)                 | Badge and tag text (severity, confidence), table column headers, button labels.                                                                                            |
+| `--font-label-md`       | 13px / 18px        | 500 (Medium)                 | Nav items, button labels, chips and text links in the 2026 dashboard redesign (Figma "Desktop/Label/Medium"). `--font-label` stays 12px for badges and table headers.      |
+| `--font-mono-caption`   | 12px / 1.4         | 500 (Medium), JetBrains Mono | Identifiers: issue IDs (OPS-139), times, day labels, field names, small section labels and keyboard hints (Figma "OpsLens/Mono Caption"). Never for counts or sentences.   |
+| `--font-mono-label`     | 13px / 1.4         | 500 (Medium), JetBrains Mono | Identifiers beside 14px text: record IDs, SKUs, column names from the user's files (Figma "OpsLens/Mono Label"). Never for counts or sentences.                            |
+| `--font-figure-caption` | 12px / 1.4         | 500 (Medium), Inter          | Counts and percentages at caption size: sidebar and view counts, "3 open", filter chip counts, rank numbers (Figma "OpsLens/Figure Caption"). Always with `tabular-nums!`. |
+| `--font-figure-label`   | 13px / 1.4         | 500 (Medium), Inter          | Measured values beside 14px text: evidence values, impact amounts, health scores, Usage %, Simulator figures (Figma "OpsLens/Figure Label"). Always with `tabular-nums!`.  |
 
 **Figures vs codes (UX audit p5, Figma `366:17`).** A number someone counts or compares uses a `--font-figure-*` token; monospace is for identifiers. JetBrains Mono's dotted zero reads as an 8 at 12–13px ("0%" looked like "8%"), and the copy next/font loads has no slashed-zero feature to switch on. Write `tabular-nums!` with the important modifier: the `font` shorthand in the token resets `font-variant-numeric`, so a plain `tabular-nums` is silently undone.
 | `--font-caption` | 12px / 16px | 400 (Regular) | Timestamps, de-emphasized metadata — paired with `--color-text-tertiary`, which clears normal-text AA at this size (no large-text exception needed). |
@@ -205,16 +205,16 @@ Severity, confidence, and status are independent concepts and must never share a
 
 **Component type mapping:**
 
-| Component / Surface | Type Token |
-|---|---|
-| Operational Health Score number | `--font-display` |
-| Morning Brief page title, department page titles | `--font-h1` |
-| Issue Detail section headers (AI Summary, Evidence, Suggested Actions) | `--font-h2` |
-| Issue title (Issues Feed row, Issue Detail header), causal-chain node label | `--font-h3` |
-| AI Summary body, root-cause explanation, AI Assistant answer text | `--font-body` |
-| Severity badge text, Confidence tag text | `--font-label` |
-| Status stepper labels, table column headers, button labels | `--font-label` |
-| Timestamps, "Last updated" text, data-source attribution | `--font-caption` |
+| Component / Surface                                                         | Type Token       |
+| --------------------------------------------------------------------------- | ---------------- |
+| Operational Health Score number                                             | `--font-display` |
+| Morning Brief page title, department page titles                            | `--font-h1`      |
+| Issue Detail section headers (AI Summary, Evidence, Suggested Actions)      | `--font-h2`      |
+| Issue title (Issues Feed row, Issue Detail header), causal-chain node label | `--font-h3`      |
+| AI Summary body, root-cause explanation, AI Assistant answer text           | `--font-body`    |
+| Severity badge text, Confidence tag text                                    | `--font-label`   |
+| Status stepper labels, table column headers, button labels                  | `--font-label`   |
+| Timestamps, "Last updated" text, data-source attribution                    | `--font-caption` |
 
 ## Spacing
 
@@ -339,16 +339,16 @@ Figma `71:526`. **"Your data" + one summary line → Needs attention (gaps, then
 
 **Completeness** (developer-approved): for each type, the share of rows added in the 30 days up to that type's newest row that have each key field filled, counting only rows the field applies to; the type shows its weakest field, floored and never shown as 100% while a gap remains. Below 90% puts it in Needs attention. Key fields live in `lib/data-sources.ts`'s `DATA_TYPES` — change them there and here together:
 
-| Type | Key fields |
-|---|---|
-| Orders | order date, expected delivery date, order total |
+| Type       | Key fields                                                |
+| ---------- | --------------------------------------------------------- |
+| Orders     | order date, expected delivery date, order total           |
 | Deliveries | dispatched date; delivered date (status "delivered" only) |
-| Invoices | due date; paid date (status "paid" only) |
-| Complaints | category |
-| Customers | email |
-| Suppliers | none |
-| Inventory | reorder level (all current stock, no window) |
-| Payments | paid date |
+| Invoices   | due date; paid date (status "paid" only)                  |
+| Complaints | category                                                  |
+| Customers  | email                                                     |
+| Suppliers  | none                                                      |
+| Inventory  | reorder level (all current stock, no window)              |
+| Payments   | paid date                                                 |
 
 **Fix a gap** (`/data/gaps/[type]/[field]`): the gap sentence as the h1, "That's X of Y … (Z%)", the 5 newest affected rows with empty cells marked, then **Download these rows** (organization-scoped CSV, formula-neutralised by `csvCell`) and **Leave them out** (explanatory — it's already what happens; nothing to click). No corrected re-upload is offered, and the page says why: a re-import adds deliveries, invoices and complaints again rather than updating them.
 
@@ -375,6 +375,7 @@ Figma `310:1828` (Workspace), `310:2098` (Members), `310:1782` (Usage), `310:238
 Figma page `16 · Mobile` (tab bar `215:400`). Below `md` the sidebar is replaced by a slim top bar (data freshness and the notifications bell) and a bottom tab bar: **Brief**, **Issues**, **Ask** — the design's three tabs — plus **More** (developer-approved), which opens a bottom sheet with every other sidebar page (Timeline, Departments, Reports, Simulator, Data, Settings), the theme switch and Sign out. The bar shows on every page and is never hidden; More is lit on the pages it lists. Tabs are 22px icons over caption labels, primary text when active and tertiary otherwise, at least 44px tall, with the safe-area inset added below. The More sheet's list comes from `NAV_ITEMS` in `NavSidebar.tsx`, so a new sidebar page appears there without a second list to keep in step. The design's "‹ Brief" back headers on secondary pages aren't used: the tab bar already gets you back.
 
 **Mobile page details** (same Figma page):
+
 - **Brief** (`352:415`): when a suggestion is waiting, its card opens the page, above the headline, labelled "Needs your decision · N" (every Pending recommendation in the organization) with its reasons and confidence. Its button is "Decide on the issue" (all sizes), with "Accept, modify or reject there, with all the evidence" under it; deciding never happens on the Brief. With nothing waiting the page opens with the headline. The date line above the headline is hidden, since the top bar shows the date. From `md` up the order is unchanged.
 - **Issue Detail** (`215:503`): the pending suggestion's **Reject / Modify / Accept** sit in a bar pinned to the bottom of the scrolling page, above the tab bar, with a one-line "Suggested: …" so you know what you're deciding on. Dismiss stays in the Decision section, whose own Accept/Modify/Reject are hidden on phones. The bar and the card share `useRecommendationDecision`.
 - **Ask** (`288:602`): once a question is asked, the "Ask another question" composer and its footnote stay pinned above the tab bar while the answer scrolls.
