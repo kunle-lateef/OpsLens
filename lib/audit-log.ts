@@ -14,6 +14,34 @@ export * from '@/lib/audit-log-filters';
 
 const MAX_ROWS = 1_000;
 
+/** Who and what the filters match, before the period. */
+function auditWhere(organizationId: string, filters: AuditFilters) {
+  return {
+    organizationId,
+    userId: filters.person ?? { not: null },
+    ...(filters.category
+      ? { action: { in: [...AUDIT_CATEGORIES[filters.category].actions] } }
+      : {}),
+  };
+}
+
+/**
+ * The newest entry matching the person and action filters, whatever the
+ * period — for saying when it was when a period hides everything (UX audit
+ * p3). Same organization scoping as loadAuditLog.
+ */
+export async function latestAuditEntryAt(
+  organizationId: string,
+  filters: AuditFilters,
+): Promise<Date | null> {
+  const latest = await db.auditLog.findFirst({
+    where: auditWhere(organizationId, filters),
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
+  });
+  return latest?.createdAt ?? null;
+}
+
 type Json = Record<string, unknown> | null;
 
 function text(value: unknown): string | null {
@@ -111,14 +139,15 @@ export async function loadAuditLog(
   filters: AuditFilters,
   now: Date,
 ): Promise<{ rows: AuditRow[]; truncated: boolean }> {
-  const since = new Date(now.getTime() - filters.days * 24 * 60 * 60 * 1000);
   const entries = await db.auditLog.findMany({
     where: {
-      organizationId,
-      userId: filters.person ?? { not: null },
-      createdAt: { gte: since },
-      ...(filters.category
-        ? { action: { in: [...AUDIT_CATEGORIES[filters.category].actions] } }
+      ...auditWhere(organizationId, filters),
+      ...(filters.days
+        ? {
+            createdAt: {
+              gte: new Date(now.getTime() - filters.days * 24 * 60 * 60 * 1000),
+            },
+          }
         : {}),
     },
     include: { user: { select: { name: true, email: true } } },

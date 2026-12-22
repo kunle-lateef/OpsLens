@@ -60,7 +60,7 @@ export async function GET(request: Request) {
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="audit-log-last-${filters.days}-days.csv"`,
+      'Content-Disposition': `attachment; filename="audit-log-${filters.days ? `last-${filters.days}-days` : 'all-time'}.csv"`,
       'Cache-Control': 'private, no-store',
     },
   });

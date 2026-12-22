@@ -2,8 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ db: {} }));
 
-const { auditFiltersQuery, dayKey, describeAuditEntry, parseAuditFilters } =
-  await import('./audit-log');
+const {
+  auditFiltersQuery,
+  dayKey,
+  describeAuditEntry,
+  latestEntryText,
+  parseAuditFilters,
+} = await import('./audit-log');
 
 const entry = (action: string, rest: Record<string, unknown> = {}) => ({
   action,
@@ -13,12 +18,37 @@ const entry = (action: string, rest: Record<string, unknown> = {}) => ({
   ...rest,
 });
 
+describe('latestEntryText (UX audit p3)', () => {
+  const at = new Date('2026-09-10T14:00:00Z');
+  it('names the person and the kind of entry', () => {
+    expect(
+      latestEntryText(
+        { person: 'u1', category: 'decisions', days: 30 },
+        'Tunde Bello',
+        at,
+        'UTC',
+      ),
+    ).toBe('Tunde Bello’s latest decision was on Thu 10 Sept.');
+  });
+
+  it('falls back to "entry" for everyone and all actions', () => {
+    expect(
+      latestEntryText(
+        { person: null, category: null, days: 7 },
+        null,
+        at,
+        'UTC',
+      ),
+    ).toBe('The latest entry was on Thu 10 Sept.');
+  });
+});
+
 describe('parseAuditFilters', () => {
-  it('defaults to everyone, all actions, last 7 days', () => {
+  it('defaults to everyone, all actions, all time (UX audit p3)', () => {
     expect(parseAuditFilters({})).toEqual({
       person: null,
       category: null,
-      days: 7,
+      days: null,
     });
   });
 
@@ -26,8 +56,18 @@ describe('parseAuditFilters', () => {
     expect(parseAuditFilters({ action: 'drop table', days: '365' })).toEqual({
       person: null,
       category: null,
-      days: 7,
+      days: null,
     });
+  });
+
+  it('round-trips all time through the query string, leaving days out', () => {
+    const filters = parseAuditFilters({ action: 'decisions' });
+    expect(auditFiltersQuery(filters)).toBe('action=decisions');
+    expect(
+      parseAuditFilters(
+        Object.fromEntries(new URLSearchParams(auditFiltersQuery(filters))),
+      ),
+    ).toEqual(filters);
   });
 
   it('round-trips through the CSV query string', () => {
