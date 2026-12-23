@@ -1,6 +1,7 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { canSendEmail } from '@/lib/email';
 import { requestPasswordResetSchema } from '@/lib/validators/auth';
 import { issuePasswordResetToken } from '@/lib/password-reset';
 import { rateLimit } from '@/lib/rate-limit';
@@ -14,6 +15,15 @@ import { ok, err, type ActionResult } from '@/lib/result';
 export async function requestPasswordReset(
   input: unknown,
 ): Promise<ActionResult<null>> {
+  // The same answer for every email, so it says nothing about accounts.
+  // Checked first: no reset token is created that nobody could receive.
+  if (!canSendEmail()) {
+    return err(
+      'EMAIL_UNAVAILABLE',
+      'OpsLens can’t send reset emails yet, so passwords can’t be reset here.',
+    );
+  }
+
   const headersList = await headers();
   const ip = headersList.get('x-forwarded-for') ?? 'unknown';
 
