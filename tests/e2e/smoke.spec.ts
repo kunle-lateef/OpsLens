@@ -9,9 +9,14 @@ import { test, expect } from '@playwright/test';
 test.describe('public pages', () => {
   test('marketing page loads and links to sign-up', async ({ page }) => {
     await page.goto('/');
-    await expect(
-      page.getByRole('link', { name: /create your workspace/i }),
-    ).toBeVisible();
+    // The page repeats this link at the top and bottom; each must work.
+    const signUpLinks = page.getByRole('link', {
+      name: /create your workspace/i,
+    });
+    await expect(signUpLinks.first()).toBeVisible();
+    for (const link of await signUpLinks.all()) {
+      await expect(link).toHaveAttribute('href', '/signup');
+    }
   });
 
   test('login page renders the sign-in form', async ({ page }) => {
