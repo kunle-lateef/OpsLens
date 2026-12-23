@@ -184,6 +184,8 @@ This applies to application errors, not to AI epistemic uncertainty — those ar
 - **Preview (Staging)** — every pull request gets a Vercel Preview Deployment, paired automatically with an isolated Neon database branch (copy-on-write from the current schema and seed state) via the Neon-for-Vercel integration. This is the pre-release validation environment: the full automated test suite runs against it before a PR can merge, and it's where a reviewer — human or the developer — checks a change against production-like infrastructure without touching real data.
 - **Production** — the deployed Vercel project, production Neon branch, and production Claude API keys.
 
+Keep the app and its database in the same region: every query makes several round trips, so distance multiplies. `vercel.json` runs functions in Dublin (`dub1`) because the database is in AWS `eu-west-1` (Ireland). If the database moves, change `regions` with it.
+
 **Agentic build scope.** OpsLens is built with substantial help from Claude Code. That doesn't change the environment boundaries above — it changes what needs to be explicit about who can reach which one:
 
 | Scope | Mechanism | Review Checkpoint |
