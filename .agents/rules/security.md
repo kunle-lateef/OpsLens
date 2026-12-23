@@ -137,6 +137,8 @@ Log enough context to debug an incident, never enough to leak user data.
 - Log error stacks on the server.
 - Never log: passwords, session tokens, the Anthropic API key, storage credentials, full raw CSV content, or the complete text of an AI Assistant conversation beyond what's needed to debug a specific incident.
 
+Password reset links are secrets: never log one in production. With no email provider, `canSendEmail()` (`lib/email.ts`) is false in production, so no reset token is created and the Forgot password page says resets aren’t available. Local development logs the message so its link can be opened.
+
 ## Dependencies
 
 Every dependency is a potential vulnerability. Keep the list small. Run `npm audit` regularly. When a vulnerability is reported, update the package within a week unless the vulnerability does not affect our use case.

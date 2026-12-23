@@ -5,26 +5,30 @@ import { logger } from '@/lib/logger';
 //
 // No email provider is wired in yet (that's a developer decision to make
 // once — e.g. Resend, matching the rest of the stack's Vercel-first
-// defaults — not something to fabricate a fake integration for, per the
-// master prompt's guardrail against pretending an integration exists). Until
-// one is chosen, the message is logged structurally, at 'info' level so it's
-// visible in local development, with the link/body a real provider would
-// send — so the one call site (lib/password-reset.ts today) doesn't change
-// when a provider is actually added.
+// defaults). Until one is chosen:
+// - In local development the message is logged, so its link can be opened.
+// - In production nothing is sent or logged: a reset link in the logs would
+//   let anyone who can read them take over the account (security.md's
+//   Logging rules). Features check canSendEmail() first and say plainly
+//   that they're unavailable, rather than claiming an email went out.
 type EmailMessage = {
   to: string;
   subject: string;
   body: string;
 };
 
+/** Whether a message would reach anyone. Check before promising an email. */
+export function canSendEmail(): boolean {
+  return process.env.NODE_ENV !== 'production';
+}
+
 export async function sendEmail(message: EmailMessage): Promise<void> {
-  logger.info('email.sent', {
+  if (!canSendEmail()) {
+    throw new Error('No email provider is configured.');
+  }
+  logger.info('email.logged_for_development', {
     to: message.to,
     subject: message.subject,
-    // Never log full user-submitted content in general (security.md's
-    // Logging rules) — but this body is our own generated copy containing a
-    // single-use, time-limited token, not user input, and this is the only
-    // "delivery" that exists until a real provider is configured.
     body: message.body,
   });
 }
