@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight } from '@/components/ui/icons';
 import { ConfidenceTag } from '@/components/ui/ConfidenceTag';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { CausalChain } from '@/components/issues/CausalChain';
+import { CauseFeedback } from '@/components/issues/CauseFeedback';
 import { EvidencePanel } from '@/components/issues/EvidencePanel';
 import { recordCountOf } from '@/lib/evidence-records';
 import { IssueProperties } from '@/components/issues/IssueProperties';
@@ -23,6 +24,7 @@ import { getSession } from '@/lib/auth';
 import { hasMinimumRole } from '@/lib/authz';
 import { getAssignableMembers } from '@/lib/issue-members';
 import { formatMoney, formatWhen } from '@/lib/brief-format';
+import { isCauseAnswer } from '@/lib/cause-feedback';
 import { cn } from '@/lib/cn';
 import { db } from '@/lib/db';
 import {
@@ -117,31 +119,41 @@ export default async function IssueDetailPage({
   if (!issue) notFound();
 
   const recommendationIds = issue.recommendations.map((r) => r.id);
-  const [auditLog, openIssues, organization, members] = await Promise.all([
-    db.auditLog.findMany({
-      where: {
-        organizationId,
-        OR: [
-          { entityType: 'Issue', entityId: issue.id },
-          {
-            entityType: 'Recommendation',
-            entityId: { in: recommendationIds },
-          },
-        ],
-      },
-      orderBy: { createdAt: 'desc' },
-      include: { user: { select: { name: true } } },
-    }),
-    db.issue.findMany({
-      where: { organizationId, status: { notIn: ['Resolved', 'Dismissed'] } },
-      select: FEED_ISSUE_SELECT,
-    }),
-    db.organization.findUnique({
-      where: { id: organizationId },
-      select: { name: true, timezone: true },
-    }),
-    getAssignableMembers(organizationId),
-  ]);
+  const [auditLog, openIssues, organization, members, causeFeedback] =
+    await Promise.all([
+      db.auditLog.findMany({
+        where: {
+          organizationId,
+          OR: [
+            { entityType: 'Issue', entityId: issue.id },
+            {
+              entityType: 'Recommendation',
+              entityId: { in: recommendationIds },
+            },
+          ],
+        },
+        orderBy: { createdAt: 'desc' },
+        include: { user: { select: { name: true } } },
+      }),
+      db.issue.findMany({
+        where: { organizationId, status: { notIn: ['Resolved', 'Dismissed'] } },
+        select: FEED_ISSUE_SELECT,
+      }),
+      db.organization.findUnique({
+        where: { id: organizationId },
+        select: { name: true, timezone: true },
+      }),
+      getAssignableMembers(organizationId),
+      db.feedback.findMany({
+        where: {
+          organizationId,
+          targetType: 'Insight',
+          targetId: issue.insight.id,
+        },
+        orderBy: { createdAt: 'desc' },
+        include: { user: { select: { name: true } } },
+      }),
+    ]);
 
   track('issue_opened', { organizationId, issueId: issue.id });
 
@@ -480,6 +492,23 @@ export default async function IssueDetailPage({
                   A likely explanation drawn from the evidence above, not a
                   proven cause.
                 </p>
+                <CauseFeedback
+                  issueId={issue.id}
+                  entries={causeFeedback.flatMap((f) =>
+                    isCauseAnswer(f.type)
+                      ? [
+                          {
+                            id: f.id,
+                            name: f.user.name ?? 'A teammate',
+                            isYou: f.userId === currentUserId,
+                            answer: f.type,
+                            note: f.comment,
+                            when: formatWhen(now, f.createdAt, timeZone),
+                          },
+                        ]
+                      : [],
+                  )}
+                />
               </>
             ) : (
               <p className="text-(--color-text-tertiary) [font:var(--font-body)]">

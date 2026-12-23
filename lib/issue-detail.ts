@@ -1,5 +1,7 @@
 import type { IssueStatus } from '@prisma/client';
 
+import { describeCauseFeedback } from '@/lib/cause-feedback';
+
 // Pure logic for Issue Detail (Figma "Issue Detail — Desktop", 68:407):
 // the lifecycle steps with who moved each one and when, the change column
 // in the evidence table, the activity sentences, and the issue's place in
@@ -189,7 +191,12 @@ const DECISION_VERB: Record<string, string> = {
  * this to In progress", "accepted “Reroute via Apapa”".
  */
 export function describeActivity(
-  entry: { action: string; entityId: string; newValue: unknown },
+  entry: {
+    action: string;
+    entityId: string;
+    previousValue?: unknown;
+    newValue: unknown;
+  },
   recommendationTitles: Map<string, string>,
 ): string {
   const newValue = entry.newValue as Record<string, unknown> | null;
@@ -206,6 +213,9 @@ export function describeActivity(
     return newValue?.assigneeId
       ? `assigned this to ${name ?? 'a teammate'}`
       : 'unassigned this';
+  }
+  if (entry.action === 'issue.cause_feedback') {
+    return describeCauseFeedback(entry.previousValue, entry.newValue);
   }
   if (entry.action === 'recommendation.decided') {
     const title = recommendationTitles.get(entry.entityId);

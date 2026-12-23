@@ -5,6 +5,7 @@
 
 import type { IssueStatus } from '@prisma/client';
 
+import { describeCauseFeedback } from '@/lib/cause-feedback';
 import { db } from '@/lib/db';
 import { ISSUE_STATUS_LABEL } from '@/lib/issues-feed';
 
@@ -41,6 +42,9 @@ export async function latestAuditEntryAt(
   });
   return latest?.createdAt ?? null;
 }
+
+/** Actions whose entityId is the issue itself. */
+const ISSUE_ACTIONS = ['issue.status_changed', 'issue.cause_feedback'];
 
 type Json = Record<string, unknown> | null;
 
@@ -80,6 +84,8 @@ export function describeAuditEntry(
       const label = status ? ISSUE_STATUS_LABEL[status as IssueStatus] : null;
       return label ? `moved an issue to ${label}` : 'changed an issue’s status';
     }
+    case 'issue.cause_feedback':
+      return describeCauseFeedback(entry.previousValue, entry.newValue);
     case 'recommendation.decided': {
       const subject = recommendationTitle
         ? `“${recommendationTitle}”`
@@ -170,7 +176,7 @@ export async function loadAuditLog(
 
   const issueIds = new Set<string>();
   for (const entry of shown) {
-    if (entry.action === 'issue.status_changed') issueIds.add(entry.entityId);
+    if (ISSUE_ACTIONS.includes(entry.action)) issueIds.add(entry.entityId);
     const rec = recommendationById.get(entry.entityId);
     if (entry.action === 'recommendation.decided' && rec?.issueId) {
       issueIds.add(rec.issueId);
@@ -189,10 +195,9 @@ export async function loadAuditLog(
       entry.action === 'recommendation.decided'
         ? recommendationById.get(entry.entityId)
         : undefined;
-    const issueId =
-      entry.action === 'issue.status_changed'
-        ? entry.entityId
-        : (rec?.issueId ?? null);
+    const issueId = ISSUE_ACTIONS.includes(entry.action)
+      ? entry.entityId
+      : (rec?.issueId ?? null);
     return {
       id: entry.id,
       at: entry.createdAt,
