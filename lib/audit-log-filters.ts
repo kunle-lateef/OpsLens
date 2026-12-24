@@ -8,6 +8,7 @@ export type AuditPeriod = (typeof AUDIT_PERIODS)[number];
 const CATEGORY_NOUN = {
   status: 'status change',
   decisions: 'decision',
+  feedback: 'feedback',
   members: 'member change',
   workspace: 'workspace change',
 } as const;
@@ -15,6 +16,7 @@ const CATEGORY_NOUN = {
 export const AUDIT_CATEGORIES = {
   status: { label: 'Status changes', actions: ['issue.status_changed'] },
   decisions: { label: 'Decisions', actions: ['recommendation.decided'] },
+  feedback: { label: 'Feedback', actions: ['issue.cause_feedback'] },
   members: {
     label: 'Members',
     actions: [

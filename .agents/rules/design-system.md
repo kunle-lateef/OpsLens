@@ -277,6 +277,10 @@ Root-cause visualization using directional connectors and hedged language ("like
 
 Variants: `chain` (default) — boxes joined by arrows down to the outcome; `list` — Issue Detail's bordered "Points to it" list (Figma `295:395`), used where the outcome is already the page's headline so it isn't repeated as a final node.
 
+### CauseFeedback
+
+"Does this explanation look right?" under Issue Detail's Likely cause (Figma `370:5063`, states `370:5072`, phone `370:5641`), shown only when there is a cause, and never in the Issues preview pane. Three answers — Looks right, Wrong cause, Something’s missing — save on the first click; the last two offer an optional note. Every member can answer, Viewers included, and sees who said what. One current answer per person, changeable; every version stays in the audit log (`issue.cause_feedback`). It is recorded only: never let it change the cause, confidence, priority, status or a later analysis without the developer's approval.
+
 ### StatusStepper
 
 Reflects an `Issue`'s lifecycle (`Detected → Reviewed → Acknowledged → InProgress → Resolved/Dismissed`) using the `IssueStatus` token mapping above.

@@ -11,6 +11,8 @@ import {
   decideOnRecommendationSchema,
   loadEvidenceRecordsSchema,
 } from '@/lib/validators/issues';
+import { submitCauseFeedbackSchema } from '@/lib/validators/feedback';
+import { causeFeedbackId } from '@/lib/cause-feedback';
 import { track } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { ok, err, type ActionResult } from '@/lib/result';
@@ -292,4 +294,98 @@ export async function loadEvidenceRecords(
     return err('NOT_FOUND', 'That evidence row wasn’t found.');
   }
   return ok(records);
+}
+
+/**
+ * Someone's answer to "Does this explanation look right?" under an issue's
+ * likely cause. Any member may answer, Viewers included, as on Ask. Each
+ * person has one current answer they can change; every version stays in the
+ * audit log. It is recorded only: it must never change the cause,
+ * confidence, priority, status or a later analysis.
+ */
+export async function submitCauseFeedback(
+  input: unknown,
+): Promise<ActionResult<null>> {
+  const session = await requireSession();
+  const { organizationId, id: userId } = session.user;
+
+  const parsed = submitCauseFeedbackSchema.safeParse(input);
+  if (!parsed.success) {
+    return err('INVALID_INPUT', 'Please choose one of the answers.');
+  }
+  const { issueId, answer } = parsed.data;
+  // A note explains a disagreement; "Looks right" has none.
+  const note = (answer !== 'Helpful' && parsed.data.note) || null;
+
+  const issue = await db.issue.findUnique({
+    where: { id: issueId },
+    select: {
+      organizationId: true,
+      insight: { select: { id: true, rootCauseNarrative: true } },
+    },
+  });
+  if (!issue || issue.organizationId !== organizationId) {
+    return err('NOT_FOUND', 'Issue not found.');
+  }
+  if (!issue.insight.rootCauseNarrative) {
+    return err('NO_CAUSE', 'This issue has no likely cause to answer about.');
+  }
+
+  const id = causeFeedbackId(issue.insight.id, userId);
+  try {
+    const previous = await db.feedback.findUnique({
+      where: { id },
+      select: { type: true, comment: true },
+    });
+    if (previous?.type === answer && previous.comment === note) {
+      return ok(null);
+    }
+    await db.$transaction([
+      db.feedback.upsert({
+        where: { id },
+        create: {
+          id,
+          organizationId,
+          userId,
+          targetType: 'Insight',
+          targetId: issue.insight.id,
+          type: answer,
+          comment: note,
+        },
+        update: { type: answer, comment: note, createdAt: new Date() },
+      }),
+      db.auditLog.create({
+        data: {
+          organizationId,
+          userId,
+          action: 'issue.cause_feedback',
+          entityType: 'Issue',
+          entityId: issueId,
+          ...(previous
+            ? {
+                previousValue: {
+                  answer: previous.type,
+                  note: previous.comment,
+                },
+              }
+            : {}),
+          newValue: { answer, note },
+        },
+      }),
+    ]);
+  } catch (error) {
+    logger.error('issue.cause_feedback_failed', {
+      issueId,
+      error: String(error),
+    });
+    return err(
+      'UPDATE_FAILED',
+      "We couldn't save your answer. Please try again.",
+    );
+  }
+
+  logger.info('issue.cause_feedback', { organizationId, issueId, answer });
+  track('ai_feedback_submitted', { organizationId, issueId, type: answer });
+  revalidatePath(`/issues/${issueId}`);
+  return ok(null);
 }
