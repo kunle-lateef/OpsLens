@@ -16,6 +16,7 @@ export const updateWorkspaceSchema = z.object({
   name: z.string().trim().min(1).max(80),
   industry: z.enum(INDUSTRIES),
   timezone: z.string().trim().min(1).max(64).refine(isTimeZone),
+  weeklyReportEnabled: z.boolean(),
 });
 
 const memberRole = z.nativeEnum(RoleName).refine((role) => role !== 'Owner');

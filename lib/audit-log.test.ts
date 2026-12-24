@@ -135,3 +135,31 @@ describe('dayKey', () => {
     expect(dayKey(new Date('2026-12-07T23:30:00Z'), 'UTC')).toBe('2026-12-07');
   });
 });
+
+describe('describeAuditEntry for the weekly report switch', () => {
+  const before = {
+    name: 'Oja Home',
+    industry: 'E-commerce',
+    timezone: 'UTC',
+    weeklyReportEnabled: true,
+  };
+  const describeChange = (after: Record<string, unknown>) =>
+    describeAuditEntry(
+      entry('workspace.updated', {
+        previousValue: before,
+        newValue: { ...before, ...after },
+      }),
+    );
+
+  it('names the switch, alone or beside other changes', () => {
+    expect(describeChange({ weeklyReportEnabled: false })).toBe(
+      'turned automatic weekly reports off',
+    );
+    expect(describeChange({ weeklyReportEnabled: false, name: 'Oja' })).toBe(
+      'updated the workspace settings and turned automatic weekly reports off',
+    );
+    expect(describeChange({ name: 'Oja' })).toBe(
+      'updated the workspace settings',
+    );
+  });
+});

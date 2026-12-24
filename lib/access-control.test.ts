@@ -28,6 +28,12 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/some-brand-new-route-nobody-remembered')).toBe(false);
   });
 
+  it('lets only the weekly report cron past, not other cron paths', () => {
+    expect(isPublicPath('/api/cron/weekly-reports')).toBe(true);
+    expect(isPublicPath('/api/cron/other')).toBe(false);
+    expect(isPublicPath('/api/cron/weekly-reports/x')).toBe(false);
+  });
+
   it('allows the Auth.js internal routes and the Workflow SDK callback', () => {
     expect(isPublicPath('/api/auth/session')).toBe(true);
     expect(isPublicPath('/.well-known/workflow/v1/flow')).toBe(true);

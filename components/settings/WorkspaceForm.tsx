@@ -10,7 +10,12 @@ import { INDUSTRIES } from '@/lib/settings';
 
 import { FIELD_LABEL_CLASSES, SELECT_CLASSES } from './fieldStyles';
 
-type Workspace = { name: string; industry: string | null; timezone: string };
+type Workspace = {
+  name: string;
+  industry: string | null;
+  timezone: string;
+  weeklyReportEnabled: boolean;
+};
 
 export function WorkspaceForm({
   workspace,
@@ -29,6 +34,7 @@ export function WorkspaceForm({
       ? workspace.industry!
       : '',
     timezone: workspace.timezone,
+    weeklyReportEnabled: workspace.weeklyReportEnabled,
   };
   const [values, setValues] = useState(initial);
   const [saved, setSaved] = useState(initial);
@@ -38,12 +44,16 @@ export function WorkspaceForm({
   const isDirty =
     values.name !== saved.name ||
     values.industry !== saved.industry ||
-    values.timezone !== saved.timezone;
+    values.timezone !== saved.timezone ||
+    values.weeklyReportEnabled !== saved.weeklyReportEnabled;
   const zones = timeZones.includes(values.timezone)
     ? timeZones
     : [values.timezone, ...timeZones];
 
-  function set<K extends keyof typeof values>(key: K, value: string) {
+  function set<K extends keyof typeof values>(
+    key: K,
+    value: (typeof values)[K],
+  ) {
     setValues((current) => ({ ...current, [key]: value }));
     setError(null);
   }
@@ -124,6 +134,27 @@ export function WorkspaceForm({
           Dates, “today” and the morning brief follow this time zone.
         </p>
       </div>
+      <label className="flex min-h-11 items-center justify-between gap-(--space-4)">
+        <span className="flex flex-col gap-(--space-1)">
+          <span className={FIELD_LABEL_CLASSES}>Weekly report</span>
+          <span
+            id="workspace-weekly-report-hint"
+            className="text-(--color-text-secondary) [font:var(--font-body)]"
+          >
+            Written every Monday for the week before.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label="Weekly report"
+          aria-describedby="workspace-weekly-report-hint"
+          checked={values.weeklyReportEnabled}
+          disabled={!canEdit}
+          onChange={(event) => set('weeklyReportEnabled', event.target.checked)}
+          className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-(--radius-full) border border-(--color-border-control) bg-(--color-surface-elevated) before:absolute before:top-1/2 before:left-0.5 before:size-3.5 before:-translate-y-1/2 before:rounded-(--radius-full) before:bg-(--color-text-secondary) before:transition-transform checked:border-(--color-brand-solid) checked:bg-(--color-brand-solid) checked:before:translate-x-4 checked:before:bg-white focus-visible:ring-2 focus-visible:ring-(--color-focus-ring) focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:before:transition-none"
+        />
+      </label>
       {error && (
         <p
           role="alert"

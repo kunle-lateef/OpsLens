@@ -39,7 +39,12 @@ export async function updateWorkspace(
     await db.$transaction(async (tx) => {
       const before = await tx.organization.findUniqueOrThrow({
         where: { id: organizationId },
-        select: { name: true, industry: true, timezone: true },
+        select: {
+          name: true,
+          industry: true,
+          timezone: true,
+          weeklyReportEnabled: true,
+        },
       });
       await tx.organization.update({
         where: { id: organizationId },

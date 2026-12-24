@@ -13,7 +13,12 @@ export default async function WorkspaceSettingsPage() {
   const [organization, currencies] = await Promise.all([
     db.organization.findUniqueOrThrow({
       where: { id: organizationId },
-      select: { name: true, industry: true, timezone: true },
+      select: {
+        name: true,
+        industry: true,
+        timezone: true,
+        weeklyReportEnabled: true,
+      },
     }),
     db.invoice.groupBy({
       by: ['currency'],

@@ -95,9 +95,25 @@ export function weekEndingOn(lastDay: Date, timeZone: string): BriefWindow {
   };
 }
 
+/** The last full Monday-to-Sunday week before the day `now` falls on. */
+export function lastFinishedWeek(now: Date, timeZone: string): BriefWindow {
+  const { year, month, day } = dayParts(now, timeZone);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const monday = shiftDays(
+    startOfDayInZone(now, timeZone),
+    (weekday + 6) % WEEK_DAYS,
+    timeZone,
+  );
+  return {
+    start: shiftDays(monday, WEEK_DAYS, timeZone),
+    end: monday,
+    isCurrent: false,
+  };
+}
+
 /** The 7 days just before `window`, for the "last week" comparison. */
 export function previousWindow(
-  window: BriefWindow,
+  window: { start: Date; end: Date },
   timeZone: string,
 ): { start: Date; end: Date } {
   return {

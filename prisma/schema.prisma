@@ -124,6 +124,11 @@ model Organization {
   /// A made-up demo workspace (set by prisma/seed.ts). Shows the "Sample
   /// data" band and a Demo tag so its figures are never taken as real.
   isSample                    Boolean  @default(false)
+  /// Whether a report is written automatically each Monday.
+  weeklyReportEnabled         Boolean  @default(true)
+  /// End of the last week the schedule handled (reported on or skipped).
+  /// Claimed before writing, so one week never gets two automatic reports.
+  weeklyReportThrough         DateTime?
   createdAt                   DateTime @default(now())
   updatedAt                   DateTime @updatedAt
 
@@ -886,8 +891,8 @@ model Report {
   periodStart    DateTime
   periodEnd      DateTime
   content        Json
-  userId         String? // who manually triggered this, if not scheduled — no scheduling
-  // mechanism decided yet, see db-migration-runner's Report model note
+  userId         String? // who asked for this report; null when it was written
+  // automatically — see lib/weekly-report-schedule.ts
   createdAt      DateTime   @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)

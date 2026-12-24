@@ -151,6 +151,23 @@ describe('ReportRail', () => {
   });
 });
 
+describe('ReportRail with a skipped week', () => {
+  it('lists it as text, and keeps Latest on the newest real report', () => {
+    render(
+      <ReportRail
+        currentId="r1"
+        reports={[
+          { id: null, period: '23–29 Nov' },
+          { id: 'r1', period: '16–22 Nov' },
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link')).toHaveTextContent('Latest');
+    expect(screen.getByText('No new records')).toBeInTheDocument();
+  });
+});
+
 describe('LegacyReport', () => {
   it('shows non-empty sections and labels the estimates', () => {
     render(

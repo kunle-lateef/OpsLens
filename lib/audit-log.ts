@@ -111,8 +111,22 @@ export function describeAuditEntry(
     }
     case 'member.removed':
       return `removed ${name}`;
-    case 'workspace.updated':
+    case 'workspace.updated': {
+      const wasOn = before?.weeklyReportEnabled;
+      const isOn = after?.weeklyReportEnabled;
+      if (typeof wasOn === 'boolean' && typeof isOn === 'boolean') {
+        const onlyThis = ['name', 'industry', 'timezone'].every(
+          (key) => before?.[key] === after?.[key],
+        );
+        if (wasOn !== isOn) {
+          const change = `turned automatic weekly reports ${isOn ? 'on' : 'off'}`;
+          return onlyThis
+            ? change
+            : `updated the workspace settings and ${change}`;
+        }
+      }
       return 'updated the workspace settings';
+    }
     default:
       return entry.action.replace(/[._]/g, ' ');
   }
