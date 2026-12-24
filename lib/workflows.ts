@@ -15,6 +15,8 @@ import {
 } from '@/lib/intelligence/create-issue-from-insight';
 import { generateRecommendations } from '@/lib/intelligence/generate-recommendations';
 import { recomputeHealthScore } from '@/lib/health-score';
+import { writeAutomaticWeeklyReport } from '@/lib/intelligence/generate-weekly-report';
+import { notifyWeeklyReport } from '@/lib/weekly-report-schedule';
 
 // Vercel Workflow definitions and trigger functions for ingestion and
 // intelligence — see architecture.md's Directory Layout and Tech Stack.
@@ -353,4 +355,54 @@ export async function ingestDataImportWorkflow(dataImportId: string) {
   }
 
   await recomputeHealthScoreStep(organizationId);
+}
+
+// --- Automatic weekly report ---
+async function writeWeeklyReportStep(
+  organizationId: string,
+  start: string,
+  end: string,
+): Promise<string> {
+  'use step';
+  return writeAutomaticWeeklyReport(organizationId, {
+    start: new Date(start),
+    end: new Date(end),
+  });
+}
+// A draft that fails its checks isn't saved; it's tried once more.
+writeWeeklyReportStep.maxRetries = 1;
+
+async function notifyWeeklyReportStep(
+  organizationId: string,
+  start: string,
+  end: string,
+  reportId: string | null,
+): Promise<void> {
+  'use step';
+  await notifyWeeklyReport(
+    organizationId,
+    { start: new Date(start), end: new Date(end) },
+    reportId,
+  );
+}
+
+/**
+ * Writes one workspace's report for a finished week and tells the
+ * workspace, whether or not it worked. Started by the daily cron through
+ * lib/weekly-report-schedule.ts. Dates are ISO strings.
+ */
+export async function weeklyReportWorkflow(
+  organizationId: string,
+  start: string,
+  end: string,
+) {
+  'use workflow';
+
+  let reportId: string | null = null;
+  try {
+    reportId = await writeWeeklyReportStep(organizationId, start, end);
+  } catch {
+    // Already logged by generateWeeklyReport; the notice below says so.
+  }
+  await notifyWeeklyReportStep(organizationId, start, end, reportId);
 }

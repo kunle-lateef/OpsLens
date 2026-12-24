@@ -61,6 +61,7 @@ describe('settings validators', () => {
       name: 'Oja Home',
       industry: 'E-commerce',
       timezone: 'Africa/Lagos',
+      weeklyReportEnabled: true,
     };
     expect(updateWorkspaceSchema.safeParse(valid).success).toBe(true);
     expect(

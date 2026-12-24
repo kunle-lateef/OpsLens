@@ -147,9 +147,9 @@ export function formatReportPeriod(
   return `${a.day}–${b.day} ${b.month}`;
 }
 
-/** "Mon 23 Nov, 06:00" in the organization's time zone. */
-export function formatWritten(date: Date, timeZone: string): string {
-  const day = new Intl.DateTimeFormat('en-GB', {
+/** "Mon 23 Nov" in the organization's time zone. */
+export function formatDay(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
     timeZone,
     weekday: 'short',
     day: 'numeric',
@@ -157,6 +157,11 @@ export function formatWritten(date: Date, timeZone: string): string {
   })
     .format(date)
     .replace(',', '');
+}
+
+/** "Mon 23 Nov, 06:00" in the organization's time zone. */
+export function formatWritten(date: Date, timeZone: string): string {
+  const day = formatDay(date, timeZone);
   const time = new Intl.DateTimeFormat('en-GB', {
     timeZone,
     hour: '2-digit',

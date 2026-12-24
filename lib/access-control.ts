@@ -30,10 +30,16 @@ const PUBLIC_PATHS = new Set([
 // see the invite rather than be sent to the Morning Brief.
 const ALWAYS_ACCESSIBLE_PATHS = new Set(['/privacy', '/terms', '/invite']);
 
+// Called by Vercel Cron, which has no session. The route checks CRON_SECRET
+// itself and refuses everything else. An exact path, not a prefix, so a new
+// cron route stays protected until it's listed here on purpose.
+const CRON_PATH = '/api/cron/weekly-reports';
+
 export function isPublicPath(pathname: string) {
   return (
     PUBLIC_PATHS.has(pathname) ||
     ALWAYS_ACCESSIBLE_PATHS.has(pathname) ||
+    pathname === CRON_PATH ||
     pathname.startsWith('/api/auth') ||
     // The Workflow SDK's own internal callback path — see the Workflow
     // Development Kit's Next.js guide. Vercel calls this unauthenticated;

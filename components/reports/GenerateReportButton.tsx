@@ -6,9 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { generateReport } from '@/app/(dashboard)/reports/actions';
 
 /**
- * Writes a report covering the last 7 days and opens it. There's no
- * schedule yet, so this is the only way a report gets written. 'primary'
- * is the empty state's call to action; 'quiet' sits under the rail.
+ * Writes a report covering the last 7 days and opens it, for when
+ * Monday's automatic one is too far off or switched off. 'primary' is the empty state's call to action; 'quiet' sits under the rail.
  */
 export function GenerateReportButton({
   variant = 'primary',
@@ -46,9 +45,7 @@ export function GenerateReportButton({
         variant={variant === 'quiet' ? 'secondary' : 'primary'}
         size={variant === 'quiet' ? 'sm' : 'md'}
       >
-        {earlierWeek
-          ? `Report on ${earlierWeek.label}`
-          : 'Write this week’s report'}
+        {earlierWeek ? `Report on ${earlierWeek.label}` : 'Write a report now'}
       </Button>
       {variant === 'quiet' && !error && (
         <p className="text-(--color-text-tertiary) [font:var(--font-caption)]">

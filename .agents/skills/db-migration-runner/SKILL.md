@@ -18,6 +18,8 @@ Field types below are illustrative, not binding to a specific Postgres type — 
 | usageCount | imports/pipeline runs consumed in the current cycle (checksum-matched reuse does not increment this) |
 | billingCycleStart | anchor date for the rolling monthly quota window |
 | isSample | **Added with the Brief trust fixes (developer-approved, migration `20261217054306_add_organization_is_sample`).** True only for a made-up demo workspace — set by `prisma/seed.ts`; the migration also flags the already-seeded `acme-commerce-demo` row. Shows the non-dismissible "Sample data" band and a Demo tag. Not user-editable, so there's no Zod validator for it |
+| weeklyReportEnabled | **Added with automatic weekly reports (migration `20261224120000_add_weekly_report_schedule`).** On by default; Owner/Admin can turn it off in Settings → Workspace |
+| weeklyReportThrough | same migration. End of the last week the Monday schedule handled, whether it wrote a report or skipped a week with no records. Claimed before writing so a repeated cron call can't write the same week twice. Not user-editable |
 | createdAt / updatedAt | |
 
 ### User
@@ -237,7 +239,7 @@ Do not store unnecessary sensitive information — see `security.md`'s Logging r
 | type | `ReportType`: `Weekly` — a fixed enum with one value today; sized for `Monthly`/`Custom` later without redesigning the table |
 | periodStart, periodEnd | the window the report summarizes |
 | content | `Json` — the structured report (biggestWins, biggestRisks, anomalies, predictedRisks, recommendedPriorities — see the master spec's Weekly AI Operations Report section), not a flat text blob, so the UI can render each section distinctly and distinguish historical fact from AI interpretation, per that section's requirement |
-| userId | FK → `User`, nullable — who manually triggered this, `null` if this runs on a schedule once one exists; no scheduling mechanism (Vercel Cron or otherwise) is decided yet — confirm with the developer before assuming weekly generation is automatic |
+| userId | FK → `User`, nullable — who asked for this report, `null` when it was written automatically by the Monday schedule (`lib/weekly-report-schedule.ts`, started by the Vercel Cron in `vercel.json`) |
 | createdAt | |
 
 ### HealthScoreSnapshot

@@ -9,6 +9,7 @@ import {
 } from '@/lib/issues-feed';
 import { logger } from '@/lib/logger';
 import {
+  formatReportPeriod,
   issueRefs,
   resolveMemoRefs,
   weeklyMemoOutputSchema,
@@ -86,7 +87,7 @@ export async function generateWeeklyReport(
     }),
     db.organization.findUniqueOrThrow({
       where: { id: organizationId },
-      select: { healthScore: true },
+      select: { healthScore: true, timezone: true },
     }),
   ]);
 
@@ -113,7 +114,7 @@ export async function generateWeeklyReport(
       .join(' | ');
   });
 
-  const prompt = `Week: ${periodStart.toISOString().slice(0, 10)} to ${periodEnd.toISOString().slice(0, 10)}
+  const prompt = `Week: ${formatReportPeriod(periodStart, periodEnd, organization.timezone)}
 Current Operational Health Score: ${organization.healthScore ?? 'insufficient data'}
 
 Events this week, by type and severity:
@@ -176,4 +177,28 @@ Write this week's memo from this data.`;
   });
 
   return report.id;
+}
+
+/**
+ * The report nobody asked for by hand: the Monday schedule's. Returns the
+ * one already written for this week if there is one, so a retry after a
+ * lost connection never pays for or stores a second.
+ */
+export async function writeAutomaticWeeklyReport(
+  organizationId: string,
+  period: { start: Date; end: Date },
+): Promise<string> {
+  const existing = await db.report.findFirst({
+    where: {
+      organizationId,
+      type: 'Weekly',
+      userId: null,
+      periodStart: period.start,
+      periodEnd: period.end,
+    },
+    select: { id: true },
+  });
+  return (
+    existing?.id ?? (await generateWeeklyReport(organizationId, null, period))
+  );
 }

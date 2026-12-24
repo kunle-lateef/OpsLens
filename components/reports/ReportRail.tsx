@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { cn } from '@/lib/cn';
 
 export type RailReport = {
-  id: string;
+  /** Null for a week that was skipped because it had no records. */
+  id: string | null;
   /** "16–22 Nov" */
   period: string;
 };
@@ -11,7 +12,8 @@ export type RailReport = {
 /**
  * The list of weekly reports beside the memo (Figma 71:3123), newest first
  * and marked "Latest". A column on wide screens, a row that scrolls
- * sideways on narrow ones.
+ * sideways on narrow ones. A skipped week is listed as plain text, so a gap
+ * never looks like a missing or quiet week.
  */
 export function ReportRail({
   reports,
@@ -22,13 +24,27 @@ export function ReportRail({
   currentId: string;
   className?: string;
 }) {
+  const latestId = reports.find((report) => report.id !== null)?.id;
   return (
     <nav aria-label="Weekly reports" className={cn('min-w-0', className)}>
       <p className="mb-(--space-2) text-(--color-text-tertiary) uppercase [font:var(--font-mono-caption)]">
         Weekly reports
       </p>
       <ul className="flex gap-(--space-1) overflow-x-auto pb-(--space-1) lg:flex-col lg:overflow-visible lg:pb-0">
-        {reports.map((report, index) => {
+        {reports.map((report) => {
+          if (report.id === null) {
+            return (
+              <li
+                key={report.period}
+                className="flex shrink-0 flex-col px-(--space-3) py-(--space-2) whitespace-nowrap text-(--color-text-tertiary) [font:var(--font-label-md)]"
+              >
+                {report.period}
+                <span className="[font:var(--font-caption)]">
+                  No new records
+                </span>
+              </li>
+            );
+          }
           const current = report.id === currentId;
           return (
             <li key={report.id} className="relative shrink-0">
@@ -43,7 +59,7 @@ export function ReportRail({
                 )}
               >
                 <span>{report.period}</span>
-                {index === 0 && (
+                {report.id === latestId && (
                   <span className="text-(--color-text-tertiary) [font:var(--font-caption)]">
                     Latest
                   </span>
